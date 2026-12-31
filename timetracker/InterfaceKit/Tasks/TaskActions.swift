@@ -19,14 +19,11 @@ struct TaskActions {
         [timer, alongside, complete, favorite, subtask, addTime, move, archive, delete].compactMap(\.self)
     }
 
-    /// - Parameters:
-    ///   - toastHost: where the toast appears instead, when the task's own page closes.
-    ///   - settle: runs before every action, for a page that has text to save first.
+    /// `settle` runs before every action, for a page that has text to save first.
     init(
         task: TaskNode,
         context: SceneContext,
         presenter: UIViewController,
-        toastHost: UIViewController? = nil,
         settle: @escaping () -> Void = {}
     ) {
         let store = context.store
@@ -81,7 +78,7 @@ struct TaskActions {
             symbol: actionTask.isCompleted ? "arrow.uturn.backward.circle" : "checkmark.circle",
             tint: .systemGreen
         ) {
-            onTask { Self.toggleCompleted([$0], in: context, presenter: $1) }
+            onTask { task, _ in Self.toggleCompleted([task], in: context) }
         }
 
         let isFavorited = store.isFavorited(target)
@@ -91,7 +88,7 @@ struct TaskActions {
             symbol: isFavorited ? "star.slash" : "star.fill",
             tint: .systemOrange
         ) {
-            onTask { Self.toggleFavorite(store.rowActionTarget(for: $0), in: context, presenter: $1) }
+            onTask { task, _ in Self.toggleFavorite(store.rowActionTarget(for: task), in: context) }
         }
 
         subtask = RowAction(
@@ -130,8 +127,8 @@ struct TaskActions {
             disabledReason: AppStrings.localized("task.action.stopTimerFirst"),
             allowsFullSwipe: false,
             tint: .systemIndigo
-        ) { [weak toastHost] in
-            onTask { Self.archive([$0], in: context, presenter: toastHost ?? $1) }
+        ) {
+            onTask { task, _ in Self.archive([task], in: context) }
         }
 
         delete = RowAction(
@@ -142,8 +139,8 @@ struct TaskActions {
             disabledReason: AppStrings.localized("task.action.stopTimerFirst"),
             allowsFullSwipe: false,
             tint: .systemRed
-        ) { [weak toastHost] in
-            onTask { Self.confirmDelete([$0], in: context, presenter: $1, toastHost: toastHost) }
+        ) {
+            onTask { Self.confirmDelete([$0], in: context, presenter: $1) }
         }
     }
 
@@ -155,7 +152,6 @@ struct TaskActions {
     static func toggleCompleted(
         _ tasks: [TaskNode],
         in context: SceneContext,
-        presenter: UIViewController?,
         onPerformed: (() -> Void)? = nil
     ) {
         let targets = uniqueTasks(tasks.map { context.store.rowActionTarget(for: $0).actionTask })
@@ -177,7 +173,7 @@ struct TaskActions {
                 ids.count
             )
         if completes, ids.count == 1 { message = context.store.completedMessage(message, taskID: first.id) }
-        context.registerUndo(name: actionName, toastIn: presenter, message: message) {
+        context.registerUndo(name: actionName, message: message) {
             try $0.restoreCompletion(change)
             return true
         }
@@ -187,7 +183,6 @@ struct TaskActions {
     static func archive(
         _ tasks: [TaskNode],
         in context: SceneContext,
-        presenter: UIViewController?,
         onPerformed: (() -> Void)? = nil
     ) {
         let unique = uniqueTasks(tasks)
@@ -206,7 +201,7 @@ struct TaskActions {
         } else {
             String.localizedStringWithFormat(AppStrings.localized("undo.task.archiveCountFormat"), unique.count)
         }
-        context.registerUndo(name: actionName, toastIn: presenter, message: message) {
+        context.registerUndo(name: actionName, message: message) {
             try $0.unarchiveTasks(taskIDs: archiveIDs)
             return true
         }
@@ -217,7 +212,6 @@ struct TaskActions {
         _ tasks: [TaskNode],
         in context: SceneContext,
         presenter: UIViewController,
-        toastHost: UIViewController? = nil,
         onPerformed: (() -> Void)? = nil
     ) {
         let unique = uniqueTasks(tasks)
@@ -254,14 +248,14 @@ struct TaskActions {
             title: title,
             message: message,
             actionTitle: AppStrings.delete
-        ) { [weak presenter, weak toastHost] in
+        ) {
             context.presentationRouter.saveOpenTaskDetail()
             let deletedAt: Date? = context.feedbackRouter.perform {
                 try context.store.deleteTasks(taskIDs: topLevelIDs)
             } ?? nil
             guard let deletedAt else { return }
             onPerformed?()
-            context.registerUndo(name: undoActionName, toastIn: toastHost ?? presenter, message: undoMessage) {
+            context.registerUndo(name: undoActionName, message: undoMessage) {
                 try $0.restoreDeletedTasks(deletedAt: deletedAt)
                 return true
             }
@@ -272,7 +266,7 @@ struct TaskActions {
     static func presentMove(
         for tasks: [TaskNode],
         in context: SceneContext,
-        presenter: UIViewController,
+        presenter _: UIViewController,
         onPerformed: (() -> Void)? = nil
     ) {
         let unique = uniqueTasks(tasks)
@@ -286,7 +280,7 @@ struct TaskActions {
             title: AppStrings.localized("tasks.action.move.title"),
             currentDestination: currentDestination,
             excludedTaskIDs: excludedIDs
-        ) { [weak presenter] destination in
+        ) { destination in
             if let currentDestination, destination == currentDestination {
                 onPerformed?()
                 return true
@@ -295,14 +289,13 @@ struct TaskActions {
                 tasks: unique,
                 to: destination,
                 in: context,
-                presenter: presenter,
                 onPerformed: onPerformed
             )
         }))
     }
 
     @MainActor
-    static func toggleFavorite(_ target: TaskRowActionTarget, in context: SceneContext, presenter: UIViewController) {
+    static func toggleFavorite(_ target: TaskRowActionTarget, in context: SceneContext) {
         let previousIDs = context.store.quickStartTaskIDs
         let isFavorited = context.store.isFavorited(target)
         let taskID = context.store.latestTaskID(for: target.displayTask.id)
@@ -316,7 +309,7 @@ struct TaskActions {
             format: AppStrings.localized(isFavorited ? "undo.task.unfavoriteFormat" : "undo.task.favoriteFormat"),
             target.displayTask.title
         )
-        context.registerUndo(name: actionName, toastIn: presenter, message: message) {
+        context.registerUndo(name: actionName, message: message) {
             try $0.setQuickStartTaskIDs(previousIDs)
             return true
         }
@@ -329,7 +322,6 @@ struct TaskActions {
         to destination: TaskMoveDestination,
         orderedDestinationIDs: [UUID]? = nil,
         in context: SceneContext,
-        presenter: UIViewController?,
         onPerformed: (() -> Void)? = nil
     ) -> Bool {
         let unique = uniqueTasks(tasks)
@@ -364,7 +356,7 @@ struct TaskActions {
         } else {
             String.localizedStringWithFormat(AppStrings.localized("undo.task.moveCountFormat"), unique.count)
         }
-        context.registerUndo(name: actionName, toastIn: presenter, message: message) {
+        context.registerUndo(name: actionName, message: message) {
             try $0.restoreTaskMove(snapshot)
             return true
         }

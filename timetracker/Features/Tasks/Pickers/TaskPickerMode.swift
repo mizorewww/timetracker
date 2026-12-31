@@ -68,8 +68,13 @@ private extension TaskHierarchyPickerSelectionContext {
         switch self {
         case .timeRecord(isRunning: false), .classify(isRunning: false):
             store.recordableTaskIDs
-        case .pomodoro, .timeRecord, .classify, .pageLineTask:
+        case .pomodoro, .timeRecord, .classify:
             store.trackableTaskIDs
+        case .pageLineTask:
+            // A skipped one can be on a page, which says that it is skipped.
+            store.trackableTaskIDs.union(
+                store.tasks.filter { store.isSkipped($0) && store.visibleTaskIDs.contains($0.id) }.map(\.id)
+            )
         case .todayHeatmap:
             store.todayHeatmapSelectableTaskIDs
         }

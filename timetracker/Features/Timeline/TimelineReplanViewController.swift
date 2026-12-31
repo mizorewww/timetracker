@@ -1,12 +1,11 @@
 import UIKit
 
 /// Structured-style one-at-a-time Replan sheet. Every real action goes into the
-/// window's undo history; closing the sheet surfaces the latest one in a banner.
+/// window's undo history.
 final class TimelineReplanViewController: ListViewController {
     private let actions: TimelinePlanActions
     private let items: [(lineID: UUID, presentation: TimelineLinePresentation, originalDayKey: String, originalStartsAt: Date?)]
     private let displayedDay: Date
-    private let openedAt = Date()
     private var currentIndex = 0
     /// What was done with the current item. It stays, so that another tap at the same place does not reach the next one.
     private var outcome: String?
@@ -17,7 +16,7 @@ final class TimelineReplanViewController: ListViewController {
 
     private lazy var undoBarItem = UIBarButtonItem(title: AppStrings.localized("common.undo"), primaryAction: UIAction { [weak self] _ in
         guard let undoManager = self?.actions.context.undoManager else { return }
-        undoManager.performWithoutFeedback { undoManager.undo() }
+        undoManager.undo()
     })
 
     init(actions: TimelinePlanActions, lines: [PageLine], displayedDay: Date) {
@@ -45,13 +44,8 @@ final class TimelineReplanViewController: ListViewController {
 
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
-        guard navigationController?.isBeingDismissed == true,
-              let undoManager = actions.context.undoManager
-        else { return }
-        undoManager.removeAllActions(withTarget: self)
-        if let host = actions.toastHost, let recordedAt = undoManager.topRecordedAt, recordedAt >= openedAt {
-            UndoToast.showLatest(in: host)
-        }
+        guard navigationController?.isBeingDismissed == true else { return }
+        actions.context.undoManager?.forgetSteps(of: self)
     }
 
     override func makeSections() -> [ListSection] {
@@ -148,7 +142,7 @@ final class TimelineReplanViewController: ListViewController {
     }
 
     private func showOutcome() {
-        outcome = UndoToast.latestMessage(in: actions.context.undoManager)
+        outcome = actions.context.undoManager?.topMessage
         reload()
     }
 

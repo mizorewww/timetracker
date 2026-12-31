@@ -92,7 +92,7 @@ final class TasksViewController: SearchableListViewController {
             toolbarItems = multiSelectToolbar.items
         } else {
             title = AppStrings.tasks
-            navigationItem.subtitle = nil
+            bottomBar = nil
             navigationItem.rightBarButtonItems = [addButton, selectItem]
         }
     }
@@ -653,16 +653,15 @@ final class TasksViewController: SearchableListViewController {
             title: String(format: AppStrings.localized("common.deleteNamedFormat"), categoryTitle),
             message: AppStrings.localized("taskCategory.delete.confirm.message"),
             actionTitle: AppStrings.localized("taskCategory.delete")
-        ) { [weak self, context] in
-            guard let self,
-                  let category = context.store.taskCategory(for: categoryID),
+        ) { [context] in
+            guard let category = context.store.taskCategory(for: categoryID),
                   let change = context.feedbackRouter.perform({
                       try context.store.deleteTaskCategory(baseline: .init(category: category))
                   })
             else { return }
             let message = String(format: AppStrings.localized("tasks.undo.deletedFormat"), categoryTitle)
             let actionName = String(format: AppStrings.localized("undo.category.deletedFormat"), categoryTitle)
-            context.registerUndo(name: actionName, toastIn: self, message: message) {
+            context.registerUndo(name: actionName, message: message) {
                 try $0.restoreDeletedTaskCategory(change)
             }
         }
@@ -680,8 +679,7 @@ final class TasksViewController: SearchableListViewController {
                 tasks: [moved],
                 to: .root(categoryID: section.categoryID),
                 orderedDestinationIDs: isExpanded ? next : nil,
-                in: context,
-                presenter: self
+                in: context
             )
         } else if next.count == previous.count {
             reorder(
@@ -721,7 +719,6 @@ final class TasksViewController: SearchableListViewController {
         guard next != previous, context.feedbackRouter.perform({ try save(store, next) }) != nil else { return }
         context.registerUndo(
             name: actionName,
-            toastIn: self,
             message: message
         ) {
             try save($0, previous)

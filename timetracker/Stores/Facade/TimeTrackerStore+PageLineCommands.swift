@@ -47,7 +47,12 @@ extension TimeTrackerStore {
 
     /// Why the day of the line has nothing to tick.
     func completionObstacle(of line: PageLine) -> TaskTrackingObstacle? {
-        guard line.hasCustomStep == false, isPageLineCompleted(line) == false, let taskID = line.taskID,
+        line.hasCustomStep || isPageLineCompleted(line) ? nil : obstacle(of: line)
+    }
+
+    /// Why the task has nothing to do on the day of the line.
+    func obstacle(of line: PageLine) -> TaskTrackingObstacle? {
+        guard let taskID = line.taskID,
               case let .refused(_, obstacle) = taskDomainStore.recurrence.day(of: taskID, on: line.dayKey)
         else { return nil }
         return obstacle
@@ -66,6 +71,12 @@ extension TimeTrackerStore {
                 page: page, from: old, to: new, editing: editing, discarding: discarding
             )
         }.createdTaskIDs
+    }
+
+    func generateDay(ofPageLine lineID: UUID) throws {
+        try performStoreCommand(eventsForOutcome: { [.tasksChanged] }) { session in
+            try StoreScopedPageLineCommandCoordinator(session: session).generateDay(lineID: lineID)
+        }
     }
 
     @discardableResult

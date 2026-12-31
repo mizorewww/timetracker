@@ -16,6 +16,42 @@ final class PageNavigationController: UINavigationController, UINavigationContro
         super.init(nibName: nil, bundle: nil)
         viewControllers = [root]
         delegate = self
+        for name in [
+            Notification.Name.NSUndoManagerDidCloseUndoGroup, .NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange,
+            .undoManagerDidForgetStep, UITextField.textDidEndEditingNotification, UITextView.textDidEndEditingNotification,
+        ] {
+            NotificationCenter.default.addObserver(self, selector: #selector(undoHistoryDidChange), name: name, object: nil)
+        }
+    }
+
+    // MARK: - Undo
+
+    private var root: RootViewController? { viewIfLoaded?.window?.rootViewController as? RootViewController }
+
+    /// Undo has the same place on every page, whatever else is in its bar.
+    func navigationController(_: UINavigationController, willShow page: UIViewController, animated _: Bool) {
+        if page.navigationItem.pinnedTrailingGroup == nil {
+            let item = UIBarButtonItem(
+                title: AppStrings.localized("common.undo"), image: UIImage(systemName: "arrow.uturn.backward"),
+                primaryAction: UIAction { [weak self] _ in self?.root?.undo(nil) }
+            )
+            item.accessibilityIdentifier = "page.undo"
+            page.navigationItem.pinnedTrailingGroup = item.creatingFixedGroup()
+        }
+        setNeedsUpdateProperties()
+    }
+
+    @objc private func undoHistoryDidChange() { setNeedsUpdateProperties() }
+
+    /// Holding the button says what it takes back.
+    private func updateUndoItem() {
+        guard let item = topViewController?.navigationItem.pinnedTrailingGroup?.barButtonItems.first else { return }
+        let title = root?.undoTitle
+        item.isEnabled = title != nil
+        item.accessibilityValue = title
+        item.menu = title.map {
+            UIMenu(children: [UIAction(title: $0, image: item.image) { [weak self] _ in self?.root?.undo(nil) }])
+        }
     }
 
     @available(*, unavailable)
@@ -35,6 +71,7 @@ final class PageNavigationController: UINavigationController, UINavigationContro
 
     override func updateProperties() {
         super.updateProperties()
+        updateUndoItem()
         let goesToStart = store.returnsToStart[destination, default: 0] != returnsToStart
         returnsToStart = store.returnsToStart[destination, default: 0]
         let path = store.openTaskPaths[destination] ?? []

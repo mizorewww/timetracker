@@ -5,7 +5,7 @@ enum SegmentMutationError: LocalizedError, Equatable {
     case inconsistentSession
     case activeTimerStartInFuture
     case boundaryOutOfRange
-    case cannotUndoFocus
+    case cannotUndoFocusStart
     /// Undoing the start would delete this much recorded time.
     case startKeepsTime(seconds: Int)
     /// The timer to go on with has no task any more.
@@ -21,8 +21,8 @@ enum SegmentMutationError: LocalizedError, Equatable {
             AppStrings.localized("segment.error.startNotFuture")
         case .boundaryOutOfRange:
             AppStrings.localized("segment.error.boundaryOutOfRange")
-        case .cannotUndoFocus:
-            AppStrings.localized("segment.error.cannotUndoFocus")
+        case .cannotUndoFocusStart:
+            AppStrings.localized("segment.error.cannotUndoFocusStart")
         case let .startKeepsTime(seconds):
             String(format: AppStrings.localized("undo.refused.timerRecordedFormat"), DurationFormatter.compact(seconds))
         case let .taskDeleted(title):

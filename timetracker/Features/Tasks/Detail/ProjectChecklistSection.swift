@@ -39,7 +39,7 @@ final class ProjectChecklistSection {
                 let before = session.stored
                 session.reorderChecklistItems(rowIDs.compactMap(UUID.init(uuidString:)))
                 let name = String(format: AppStrings.localized("undo.checklist.reorderedFormat"), before.title)
-                save(from: before, name: name, toastIn: page, toastMessage: page.movedMessage(in: rowIDs) { rowID in
+                save(from: before, name: name, toastMessage: page.movedMessage(in: rowIDs) { rowID in
                     session.draft.checklistItems.first { $0.id.uuidString == rowID }?.title
                 })
             }
@@ -82,7 +82,7 @@ final class ProjectChecklistSection {
                 }
                 save(
                     from: before, name: text("undo.task.completeFormat", "undo.task.reopenFormat"),
-                    toastIn: page, toastMessage: text("tasks.undo.completedFormat", "tasks.undo.reopenedFormat")
+                    toastMessage: text("tasks.undo.completedFormat", "tasks.undo.reopenedFormat")
                 )
             },
             onType: { [self] text in
@@ -170,14 +170,14 @@ final class ProjectChecklistSection {
         }
         let message = String(format: AppStrings.localized("tasks.undo.deletedFormat"), removed.item.title)
         let actionName = String(format: AppStrings.localized("undo.task.deleteFormat"), removed.item.title)
-        save(from: before, name: actionName, toastIn: page, toastMessage: message)
+        save(from: before, name: actionName, toastMessage: message)
     }
 
     /// Saves the draft as one step to undo. An edit that cannot be saved is dropped.
     private func save(
-        from before: TaskEditorDraft, name: String, toastIn host: UIViewController? = nil, toastMessage: String? = nil
+        from before: TaskEditorDraft, name: String, toastMessage: String? = nil
     ) {
-        if context.saveTask(session.draft, from: before, name: name, toastIn: host, toastMessage: toastMessage) {
+        if context.saveTask(session.draft, from: before, name: name, toastMessage: toastMessage) {
             session.synchronize()
         } else {
             session.draft = before

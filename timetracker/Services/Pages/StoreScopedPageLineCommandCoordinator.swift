@@ -127,6 +127,16 @@ struct StoreScopedPageLineCommandCoordinator {
         }
     }
 
+    /// The task of the line on its day, for the page of that day.
+    func generateDay(lineID: UUID) throws {
+        try session.withFreshMutationContext { context in
+            guard let line = try Self.visibleLine(id: lineID, context: context), let taskID = line.taskID else { return }
+            let tasks = SwiftDataTaskRepository(context: context, deviceID: DeviceIdentity.current)
+            _ = try TaskRecurrenceService(context: context, deviceID: tasks.deviceID, now: Date())
+                .generatingDay(of: taskID, on: line.dayKey, in: tasks.recurrenceFacts())
+        }
+    }
+
     /// Ticks the line. The task is done with the last line planned for it that day
     /// or later, unless the line `keepsOwnCompletion`. Taking a tick off reopens
     /// the task too, or the line would stay done.

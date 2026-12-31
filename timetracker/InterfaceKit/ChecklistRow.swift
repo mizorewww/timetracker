@@ -165,6 +165,8 @@ final class ChecklistRowView: UIStackView, UIGestureRecognizerDelegate {
             view.updateTitleLineHeight()
         }
         updateTitleLineHeight()
+        // The list only gets its place above the keyboard after the caret is in the title.
+        NotificationCenter.default.addObserver(self, selector: #selector(revealTitle), name: UIResponder.keyboardDidShowNotification, object: nil)
         completionButton.onlyAction(for: .primaryActionTriggered) { [weak self] in
             // Saves a title still being typed first.
             self?.titleView.resignFirstResponder()
@@ -210,6 +212,10 @@ final class ChecklistRowView: UIStackView, UIGestureRecognizerDelegate {
         if changesState { Motion.crossfade(titleView, showTitle) } else { showTitle() }
     }
 
+    @objc private func revealTitle() {
+        if titleView.isFirstResponder { titleView.revealCaret() }
+    }
+
     func beginEditing() {
         beginEditing(at: nil)
     }
@@ -242,7 +248,8 @@ final class ChecklistRowView: UIStackView, UIGestureRecognizerDelegate {
 
     override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         if gestureRecognizer === titleTap {
-            return titleView.isFirstResponder == false
+            // A tap that just misses the button after the title does not start editing.
+            return titleView.isFirstResponder == false && titleTap.location(in: texts).x < texts.bounds.maxX - 16
         }
         return super.gestureRecognizerShouldBegin(gestureRecognizer)
     }

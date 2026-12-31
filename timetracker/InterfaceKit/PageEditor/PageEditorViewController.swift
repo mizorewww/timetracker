@@ -245,7 +245,7 @@ class PageEditorViewController: ListViewController {
     }
 
     func presentFieldAlert(
-        title: String, message: String?, text: String, placeholder: String, clearTitle: String?,
+        title: String, message: String?, text: String, placeholder: String, unit: String? = nil, clearTitle: String?,
         keyboard: UIKeyboardType, onSave: @escaping (String?) -> Void
     ) {
         let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
@@ -254,6 +254,14 @@ class PageEditorViewController: ListViewController {
             field.placeholder = placeholder
             field.keyboardType = keyboard
             field.clearButtonMode = .whileEditing
+            if let unit {
+                let label = UILabel()
+                label.text = unit
+                label.font = .preferredFont(forTextStyle: .body)
+                label.textColor = .secondaryLabel
+                field.rightView = label
+                field.rightViewMode = .always
+            }
             if keyboard == .default { field.autocapitalizationType = .sentences }
         }
         alert.addAction(UIAlertAction(title: AppStrings.cancel, style: .cancel))
@@ -447,10 +455,10 @@ class PageEditorViewController: ListViewController {
         if before.hasSamePersistedContent(as: new) == false {
             if message == nil, let step = context.pageHistory.step(ofBlankLine: editingLine, on: page, showing: before, in: context) {
                 step.goOn(to: new, lineID: focus?.id)
-                if step.before.hasSamePersistedContent(as: new) { context.undoManager?.removeAllActions(withTarget: step) }
+                if step.before.hasSamePersistedContent(as: new) { context.undoManager?.forgetSteps(of: step) }
             } else {
                 let step = PageHistory.Step(name: name, page: page, before: before, after: new, lineID: focus?.id)
-                context.pageHistory.record(step, in: context, toastIn: self, message: message)
+                context.pageHistory.record(step, in: context, message: message)
             }
         }
         for line in before where line.taskID != nil { formerTasks[line.id] = line }
@@ -498,6 +506,11 @@ class PageEditorViewController: ListViewController {
     private func undoName(_ key: String, line id: UUID) -> String {
         let name = lines.first { $0.id == id && !$0.isBlank }.map(shortName) ?? PageHistory.name(of: page, in: store)
         return String(format: AppStrings.localized(key), name)
+    }
+
+    /// Names the task: what is left of a step while it is typed says nothing.
+    private func stepName(of line: PageEditorLine) -> String {
+        String(format: AppStrings.localized("undo.editor.editStepFormat"), line.task?.title ?? "")
     }
 
     private func shortName(of line: PageEditorLine) -> String {
@@ -580,7 +593,7 @@ class PageEditorViewController: ListViewController {
             step.goOn(to: after, lineID: id)
             typing = (id, step)
         } else {
-            let name = undoName("undo.editor.typeFormat", line: id)
+            let name = after[idx].isStep ? stepName(of: after[idx]) : undoName("undo.editor.typeFormat", line: id)
             let step = PageHistory.Step(name: name, page: page, before: before, after: after, lineID: id)
             context.pageHistory.record(step, in: context)
             typing = (id, step)
@@ -592,7 +605,11 @@ class PageEditorViewController: ListViewController {
         beginTypingStep(text, for: id)
         typing?.step.type(text, in: id)
         lines[idx].text = text
-        if lines[idx].isBlank == false { typing?.step.name = undoName("undo.editor.typeFormat", line: id) }
+        if lines[idx].isStep {
+            typing?.step.name = stepName(of: lines[idx])
+        } else if lines[idx].isBlank == false {
+            typing?.step.name = undoName("undo.editor.typeFormat", line: id)
+        }
         isDirty = true
         settleSoon()
     }
@@ -611,7 +628,10 @@ class PageEditorViewController: ListViewController {
         if wasEditing { editingLine = nil }
         typing = nil
         // An emptied step is cleared only now; the reload must not read it back before that.
-        if let line = lines.first(where: { $0.id == id }), line.isStep, line.isBlank { isDirty = true }
+        if let line = lines.first(where: { $0.id == id }), line.isStep, line.isBlank {
+            isDirty = true
+            context.undoManager?.showToast(String(format: AppStrings.localized("undo.editor.stepClearedFormat"), line.task?.title ?? ""))
+        }
         if showsChipsForEditingTask, wasEditing { reload() }
         pendingSave?.cancel()
         pendingSave = Task { [weak self] in self?.settle() }
@@ -646,7 +666,7 @@ class PageEditorViewController: ListViewController {
         }
         guard let r = lines.mergingUp(lineID: id) else { return }
         let name: String = if line.isStep, line.isBlank {
-            String(format: AppStrings.localized("undo.editor.editStepFormat"), line.task?.title ?? "")
+            stepName(of: line)
         } else if line.kind == .task, line.parentID != nil {
             undoName("undo.editor.outdentFormat", line: id)
         } else if line.kind != .text {
@@ -678,7 +698,13 @@ class PageEditorViewController: ListViewController {
     }
 
     func swapNext(currentID: UUID, with candidateID: UUID) {
-        commit(name: undoName("undo.task.moveFormat", line: candidateID)) { $0.moving(lineID: candidateID, before: currentID) }
+        // The first open line is the next one, so it has to move.
+        let names = [candidateID, currentID].compactMap { id in lines.first { $0.id == id }.map(shortName) }
+        guard names.count == 2 else { return }
+        commit(
+            name: undoName("undo.task.moveFormat", line: candidateID),
+            message: String(format: AppStrings.localized("page.notice.nextMovedFormat"), names[0], names[1])
+        ) { $0.moving(lineID: candidateID, before: currentID) }
         scrollToRow(Self.rowPrefix + candidateID.uuidString, at: .centeredVertically, animated: true)
     }
 
@@ -772,15 +798,20 @@ class PageEditorViewController: ListViewController {
             guard let self else { return }
             if let existing = lines.first(where: { $0.taskID == taskID }) {
                 scrollToRow(Self.rowPrefix + existing.id.uuidString, at: .centeredVertically, animated: true)
-                UndoToast.showNotice(in: self, message: String(format: AppStrings.localized("page.notice.alreadyOnDayFormat"), title))
+                context.undoManager?.showToast(String(format: AppStrings.localized("page.notice.alreadyOnDayFormat"), title))
                 return
             }
-            let next = lines.insertingTask(taskID: taskID, title: title, replacingOrAfter: anchorID)
-            let focus: (UUID, Int)? = anchorID == nil ? nil
-                : next.first(where: { $0.taskID == taskID }).map { ($0.id, ($0.text as NSString).length) }
-            let name = String(format: AppStrings.localized("undo.checklist.addedFormat"), title)
-            edit(next, focus: focus, name: name)
+            insertTask(taskID, title: title, after: anchorID)
         }
+    }
+
+    /// Without `anchorID` it goes to the end, and nothing gets the caret.
+    func insertTask(_ taskID: UUID, title: String, after anchorID: UUID? = nil, message: String? = nil) {
+        let next = lines.insertingTask(taskID: taskID, title: title, replacingOrAfter: anchorID)
+        let focus: (UUID, Int)? = anchorID == nil ? nil
+            : next.first(where: { $0.taskID == taskID }).map { ($0.id, ($0.text as NSString).length) }
+        let name = String(format: AppStrings.localized("undo.checklist.addedFormat"), title)
+        edit(next, focus: focus, name: name, message: message)
     }
 
     /// Puts the caret back where it is now, for when the page moves to another shell.

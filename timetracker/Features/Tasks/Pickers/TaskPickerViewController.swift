@@ -386,10 +386,9 @@ final class TaskPickerViewController: SearchableListViewController {
             mode: .singleSelection(selectedTaskID: nil, context: .classify(isRunning: true)),
             showsCancel: false,
             onDismiss: onDismiss,
-            onSelect: { [weak self, context, onDismiss] chosenTaskID in
-                guard let self, didClassify == false else { return }
-                let host = toastHostBelowSheet
-                if context.classifyRecord(segmentID, to: chosenTaskID, toastIn: host) {
+            onSelect: { [context, onDismiss] chosenTaskID in
+                guard didClassify == false else { return }
+                if context.classifyRecord(segmentID, to: chosenTaskID) {
                     didClassify = true
                     onDismiss()
                 }
@@ -523,7 +522,9 @@ final class TaskPickerViewController: SearchableListViewController {
         if isCompactSuggestion == false {
             content.trailingCaption = subtaskProgress?.label
             content.checklist = store.checklistProgress(for: task)
-            if store.isTaskRecurrenceTemplate(task) || store.isGeneratedRecurrenceTask(taskID: taskID) {
+            if store.task(for: chosenID).map(store.isSkipped) == true {
+                content.note = .init(symbol: "forward.end", text: AppStrings.localized("project.occurrences.status.skipped"))
+            } else if store.isTaskRecurrenceTemplate(task) || store.isGeneratedRecurrenceTask(taskID: taskID) {
                 content.note = .init(symbol: "repeat", text: AppStrings.localized("task.recurrence.row.generated"))
             } else if task.isCompleted {
                 content.note = .init(

@@ -222,14 +222,6 @@ extension PomodoroRun {
         return phaseStartedAt.addingTimeInterval(TimeInterval(max(1, duration)))
     }
 
-    /// A cancelled focus attempt shorter than this share of the planned focus
-    /// is discarded instead of kept as a cancelled round.
-    static let minimumKeptFocusFraction = 0.2
-
-    static func minimumKeptSeconds(focusSecondsPlanned: Int) -> Int {
-        Int(Double(max(1, focusSecondsPlanned)) * minimumKeptFocusFraction)
-    }
-
     /// Applies the shared focus-to-break/completed state transition after the
     /// caller has bounded the associated ledger session to `endedAt`.
     func completeFocusPhase(endedAt: Date, mutationDate: Date, deviceID: String) {

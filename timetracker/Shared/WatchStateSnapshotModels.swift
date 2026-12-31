@@ -112,7 +112,8 @@ nonisolated struct WatchStateSnapshot: Codable, Equatable, Sendable {
         recentEndedSegments: [WatchEndedSegmentSnapshot],
         now: Date
     ) -> Bool {
-        guard TimerGoBackPolicy.canUndo(startedAt: timer.startedAt, isFocus: timer.endsAt != nil, now: now) else {
+        // A focus can be stopped, but its start is not taken back.
+        guard timer.endsAt == nil, TimerGoBackPolicy.canUndo(startedAt: timer.startedAt, now: now) else {
             return false
         }
         let hasLaterStop = recentEndedSegments.contains {

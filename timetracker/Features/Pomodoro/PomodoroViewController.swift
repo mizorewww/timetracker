@@ -97,19 +97,8 @@ final class PomodoroViewController: ListViewController {
             symbol: "stop.fill",
             style: .tinted(),
             tint: .systemRed
-        ) { [weak self] in self?.confirmStop(phase, isBreak: isBreak) })
+        ) { [context] in context.stopFocus(run) })
         return ListSection(id: "active", rows: rows)
-    }
-
-    /// Stops only the phase the question was asked about.
-    private func confirmStop(_ phase: PomodoroPhaseToken, isBreak: Bool) {
-        confirm(
-            title: AppStrings.localized("pomodoro.stop.confirm.title"),
-            message: isBreak ? nil : AppStrings.localized("pomodoro.stop.confirm.message"),
-            actionTitle: AppStrings.localized("pomodoro.stop")
-        ) { [context] in
-            context.feedbackRouter.perform { try context.store.cancelActivePomodoro(phase: phase) }
-        }
     }
 
     // MARK: - Setup

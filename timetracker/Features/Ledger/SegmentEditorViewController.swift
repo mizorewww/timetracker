@@ -132,11 +132,9 @@ final class SegmentEditorViewController: LedgerEditorViewController {
         let taskTitle = initialDraft.taskID.map { context.store.taskDisplay(for: $0).title } ?? ""
         let name = String(format: AppStrings.localized("undo.record.deletedFormat"), taskTitle)
         let toastMessage = String(format: AppStrings.localized("undo.record.deletedToastFormat"), taskTitle)
-        let host = toastHostBelowSheet
         let deleted = context.performRecordChange(
             name: name,
             about: initialDraft.startedAt,
-            toastIn: host,
             toastMessage: toastMessage,
             onError: { [weak self] in self?.handleFailure($0, titleKey: "segment.delete.error.title") },
             operation: { try $0.deleteSegment(draft.segmentID, expectedBaseline: draft.baseline) }

@@ -43,12 +43,13 @@ extension TimeTrackerStore {
         return saved
     }
 
-    func archiveTasks(taskIDs: [UUID]) throws {
+    /// `archivedAt` puts a task back where it was among the archived ones.
+    func archiveTasks(taskIDs: [UUID], archivedAt: Date? = nil) throws {
         let selected = selectedTaskID
         try performStoreCommand(
             eventsForOutcome: { $0 ? [.tasksChanged] : [] },
             onError: handleStoreScopedTaskLifecycleError,
-            command: { try StoreScopedTaskLifecycleCommandCoordinator(session: $0).archive(taskIDs: taskIDs) }
+            command: { try StoreScopedTaskLifecycleCommandCoordinator(session: $0).archive(taskIDs: taskIDs, archivedAt: archivedAt) }
         )
         if let selected, visibleTaskIDs.contains(selected) == false {
             selectedTaskID = suggestedTasks.first?.id

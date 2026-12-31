@@ -45,15 +45,4 @@ nonisolated extension SwiftDataTimeTrackingRepository {
         session.endedAt = max(session.startedAt, segments.compactMap(\.endedAt).max() ?? endedAt)
         session.markDeleted(at: nowProvider(), deviceID: deviceID)
     }
-
-    func pomodoroSessionTrackedSeconds(_ sessionID: UUID, now: Date) throws -> Int {
-        try segments(sessionIDs: [sessionID])
-            .reduce(0) { total, segment in
-                total + TrackedTimePolicy.elapsedSeconds(
-                    startedAt: segment.startedAt,
-                    endedAt: segment.endedAt,
-                    now: now
-                )
-            }
-    }
 }

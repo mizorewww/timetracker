@@ -4,7 +4,7 @@ import UIKit
 /// of the day and the countdowns below it.
 final class DayPageViewController: PageEditorViewController {
     private let supplementaryBuilder: HomeSupplementarySectionsBuilder
-    private lazy var planActions = TimelinePlanActions(context: context, toastHost: self)
+    private lazy var planActions = TimelinePlanActions(context: context, page: self)
 
     private(set) var selectedDay = Calendar.current.startOfDay(for: Date())
     var isRecordsExpanded = false { didSet { if isRecordsExpanded != oldValue { reload() } } }
@@ -44,6 +44,7 @@ final class DayPageViewController: PageEditorViewController {
         )
 
         var result = [documentSection()]
+        if let also = alsoTodaySection(now: now) { result.append(also) }
 
         let hasTaskLines = visibleLines.contains { $0.kind == .task && $0.taskID != nil }
         result += supplementaryBuilder.sections(
@@ -56,6 +57,62 @@ final class DayPageViewController: PageEditorViewController {
             backgroundColor: .secondarySystemBackground
         ) { [weak self] in self?.onToggleRecords?() }
         return result
+    }
+
+    /// What the timeline offers to plan for today, which is in no line of the text yet.
+    private func alsoTodaySection(now: Date) -> ListSection? {
+        guard Calendar.current.isDate(selectedDay, inSameDayAs: now) else { return nil }
+        let tasks = store.openTasksToPlan(on: TimelineDateMath.dayInterval(for: selectedDay), now: now)
+        guard tasks.isEmpty == false else { return nil }
+        return ListSection(
+            id: "alsoToday",
+            headerConfiguration: SectionHeaderView.configuration(title: AppStrings.localized("today.also.title")),
+            rows: tasks.map(alsoTodayRow),
+            backgroundColor: .secondarySystemBackground
+        )
+    }
+
+    private func alsoTodayRow(_ task: TaskNode) -> ListRow {
+        let actionTask = store.rowActionTarget(for: task).actionTask
+        let due = task.dueAt.map { TimelineLinePresentation.Due($0, on: selectedDay, plannedEnd: nil) }
+        let content = TaskLineRowView.Content(
+            taskID: task.id,
+            title: task.title,
+            isCompleted: false,
+            colorHex: task.colorHex ?? ChecklistVisualSanitizer.defaultColor,
+            detail: [store.parentPath(for: task), due?.text].compactMap { $0?.nilIfEmpty }.joined(separator: " · "),
+            isLate: due?.isLate == true,
+            timerKind: taskTimerState(for: actionTask, isCompleted: false).timerKind,
+            isInsertable: true
+        )
+        let insert = RowAction(title: AppStrings.localized("today.also.insert"), symbol: "text.badge.plus") { [weak self] in
+            guard let self else { return }
+            view.endEditing(true); settle()
+            // The task that repeats, as from the picker.
+            insertTask(
+                store.repeatingTaskID(for: task.id), title: task.title,
+                message: String(format: AppStrings.localized("today.also.insertedFormat"), task.title)
+            )
+        }
+        let actions = TaskActions(task: task, context: context, presenter: self) { [weak self] in self?.settle() }
+        var row = ListRow(
+            id: "alsoToday.\(task.id.uuidString)",
+            content: [AnyHashable(content), actions.menu.map(\.title)],
+            configuration: { _ in
+                ViewConfiguration<TaskLineRowView>(
+                    insets: .init(top: 0, leading: 16, bottom: 0, trailing: 8), leadingOutset: CompletionButton.leadingInset
+                ) { view in
+                    view.configure(content)
+                    view.onToggle = actions.complete.handler
+                    view.onTimer = actions.timer?.handler
+                    view.onInsert = insert.handler
+                }
+            },
+            onSelect: { [store] in store.openTaskDetail(task.id, in: .today) }
+        )
+        row.trailingSwipe = [insert]
+        row.menu = [insert] + actions.menu
+        return row
     }
 
     /// Saves what was typed on the day shown before.
@@ -116,6 +173,7 @@ final class DayPageViewController: PageEditorViewController {
                     DurationFormatter.compact(max(1, secs / 60) * 60)
                 ))
             }
+            if let quantity = TaskAttributeFormatter.quantityText(of: [workTask, task], in: store) { details.append(quantity) }
             if let workTask, let last = store.lastStopped(forTaskID: workTask.id) {
                 if let note = last.note {
                     details.append(String(format: AppStrings.localized("page.meta.lastNoteFormat"), note))
@@ -165,7 +223,7 @@ final class DayPageViewController: PageEditorViewController {
             RowAction(title: stepTitle, symbol: "pencil.line") { [weak self] in
                 self?.presentStepAlert(for: line.id)
             },
-            RowAction(title: AppStrings.localized("task.attr.estimate"), symbol: "clock") { [weak self] in
+            RowAction(title: AppStrings.localized("task.attr.estimate"), symbol: "hourglass") { [weak self] in
                 self?.presentEstimateAlert(for: line.id)
             },
             RowAction(title: AppStrings.localized("page.menu.openTask"), symbol: "arrow.up.forward.square") { [weak self] in
@@ -184,8 +242,7 @@ final class DayPageViewController: PageEditorViewController {
     }
 
     override func openTask(_ line: PageEditorLine) {
-        guard let taskID = store.pageLine(id: line.id).flatMap(store.pageTaskID) ?? line.taskID else { return }
-        store.openTaskDetail(taskID, in: .today)
+        planActions.openTask(of: line.id)
     }
 
     override var showsChipsForEditingTask: Bool { true }
@@ -200,7 +257,7 @@ final class DayPageViewController: PageEditorViewController {
             // The step itself is the text of the line.
             PageLineField(name: step, symbol: "pencil.line", value: line.isStep ? step : nil) { [weak self] in self?.presentStepAlert(for: line.id) },
             PageLineField(
-                name: AppStrings.localized("task.attr.estimate"), symbol: "clock",
+                name: AppStrings.localized("task.attr.estimate"), symbol: "hourglass",
                 value: TaskAttributeFormatter.estimateText(minutes: store.pageLine(id: line.id)?.minutes)
             ) { [weak self] in self?.presentEstimateAlert(for: line.id) },
         ]
@@ -220,7 +277,7 @@ final class DayPageViewController: PageEditorViewController {
         ) { [weak self] in
             guard let self else { return }
             settle()
-            TaskActions.toggleCompleted([task], in: context, presenter: self)
+            TaskActions.toggleCompleted([task], in: context)
         }
     }
 
@@ -296,6 +353,7 @@ final class DayPageViewController: PageEditorViewController {
             message: task?.title.nilIfEmpty,
             text: current.map(String.init) ?? "",
             placeholder: AppStrings.localized("page.estimateEditor.placeholder"),
+            unit: AppStrings.localized("page.estimateEditor.unit"),
             clearTitle: current == cleared ? nil : AppStrings.localized("page.estimateEditor.clear"),
             keyboard: .numberPad
         ) { [weak self] raw in
@@ -316,10 +374,7 @@ final class DayPageViewController: PageEditorViewController {
                 format: AppStrings.localized("timeline.notice.stillDurationFormat"),
                 DurationFormatter.compact(mins * 60, locale: AppStrings.resolvedLocale)
             )
-            UndoToast.showNotice(
-                in: self,
-                message: String(format: AppStrings.localized("timeline.undo.titledFormat"), title, detail)
-            )
+            context.undoManager?.showToast(String(format: AppStrings.localized("timeline.undo.titledFormat"), title, detail))
         }
     }
 

@@ -185,7 +185,7 @@ actor CommittedMutationSystemSurfaceMaterializer {
                 stoppedAt: segment.endedAt
             )
         }
-        let undo: TimerUndo? = try ledger.latestTimerChange(at: now).flatMap { latest in
+        let undo: TimerUndo? = try ledger.latestTimerChange(at: now, within: TimerPlaces.hold).flatMap { latest in
             let until = latest.date.addingTimeInterval(TimerPlaces.hold)
             guard until >= latestUndo,
                   let segment = readableSegments.first(where: { $0.id == latest.change.segmentID }) else { return nil }

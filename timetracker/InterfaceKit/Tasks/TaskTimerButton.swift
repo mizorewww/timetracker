@@ -98,8 +98,7 @@ extension SceneContext {
         }
     }
 
-    /// Starts a task's timer. Switching ends a running focus session, so it is
-    /// asked first.
+    /// Starts a task's timer.
     func start(_ task: TaskNode, alongside: Bool = false, onStart: @escaping () -> Void = {}) {
         start(taskID: task.id, alongside: alongside, onStart: onStart)
     }
@@ -111,71 +110,68 @@ extension SceneContext {
         alongside: Bool = false,
         onStart: @escaping () -> Void = {}
     ) {
-        let start = { [self] in
-            let stopped = store.activeSegments.map(store.displayTitle).formatted(.list(type: .and).locale(AppStrings.resolvedLocale))
-            let didStart = feedbackRouter.perform {
-                if let task = store.task(for: taskID) {
-                    try store.startTask(task, movesToToday: movesToToday, alongside: alongside)
-                } else {
-                    try store.startTask(taskID: taskID, movesToToday: movesToToday, alongside: alongside)
-                }
-            }
-            if didStart == true {
-                let taskTitle = store.taskDisplay(for: taskID).title
-                // Continues the record of a stop moments ago.
-                let goesOn = store.activeSegment(for: taskID).map { $0.createdAt.timeIntervalSince($0.startedAt) > 1 } ?? false
-                // A sheet it closes would take the message with it.
-                onStart()
-                if goesOn, alongside || stopped.isEmpty {
-                    recordLatestTimerChange("timerBar.resumeTitleFormat", message: "timer.toast.continuedFormat", taskTitle)
-                } else if alongside {
-                    recordLatestTimerChange("timer.action.startAlongsideTaskFormat", message: "timer.toast.startedAlongsideFormat", taskTitle)
-                } else if stopped.isEmpty == false {
-                    recordLatestTimerChange("timer.picker.switchTaskFormat", message: "timer.toast.switchedFormat", taskTitle, from: stopped)
-                } else {
-                    recordLatestTimerChange("timer.picker.startTaskFormat", message: "timer.toast.startedFormat", taskTitle)
-                }
+        let stopped = store.activeSegments.map(store.displayTitle).formatted(.list(type: .and).locale(AppStrings.resolvedLocale))
+        let didStart = feedbackRouter.perform {
+            if let task = store.task(for: taskID) {
+                try store.startTask(task, movesToToday: movesToToday, alongside: alongside)
+            } else {
+                try store.startTask(taskID: taskID, movesToToday: movesToToday, alongside: alongside)
             }
         }
-        guard alongside == false,
-              store.activeSegments.contains(where: { $0.taskID != taskID && store.focusRun(of: $0) != nil })
-        else { return start() }
-        confirmFocusEnd(message: nil, actionTitle: TaskTimerActionKind.start.accessibilityLabel(for: store.taskDisplay(for: taskID).title), action: start)
+        if didStart == true {
+            let taskTitle = store.taskDisplay(for: taskID).title
+            // Continues the record of a stop moments ago.
+            let goesOn = store.activeSegment(for: taskID).map { $0.createdAt.timeIntervalSince($0.startedAt) > 1 } ?? false
+            // A sheet it closes would take the message with it.
+            onStart()
+            if goesOn, alongside || stopped.isEmpty {
+                recordLatestTimerChange("timerBar.resumeTitleFormat", message: "timer.toast.continuedFormat", taskTitle)
+            } else if alongside {
+                recordLatestTimerChange("timer.action.startAlongsideTaskFormat", message: "timer.toast.startedAlongsideFormat", taskTitle)
+            } else if stopped.isEmpty == false {
+                recordLatestTimerChange("timer.picker.switchTaskFormat", message: "timer.toast.switchedFormat", taskTitle, from: stopped)
+            } else {
+                recordLatestTimerChange("timer.picker.startTaskFormat", message: "timer.toast.startedFormat", taskTitle)
+            }
+        }
     }
 
-    /// Stops a timer. A focus session ends with its timer, so that is asked
-    /// first.
+    /// Stops a timer, and the focus session it belongs to.
     func stop(_ segment: TimeSegment) {
-        guard let run = store.focusRun(of: segment) else {
-            let taskTitle = store.displayTitle(for: segment)
-            let didStop = feedbackRouter.perform { try store.stop(segment: segment) }
-            if didStop == true {
-                recordLatestTimerChange("timer.action.stopTaskFormat", message: "timer.toast.stoppedFormat", taskTitle)
-            }
-            return
+        let taskTitle = store.displayTitle(for: segment)
+        let didStop = feedbackRouter.perform { try store.stop(segment: segment) }
+        if didStop == true {
+            recordLatestTimerChange("timer.action.stopTaskFormat", message: "timer.toast.stoppedFormat", taskTitle)
         }
-        let phase = PomodoroPhaseToken(run: run)
-        confirmFocusEnd(
-            message: AppStrings.localized("pomodoro.stop.confirm.message"),
-            actionTitle: AppStrings.localized("pomodoro.stop")
-        ) { [feedbackRouter, store] in
-            feedbackRouter.perform { try store.cancelActivePomodoro(phase: phase) }
-        }
+    }
+
+    /// Stops a focus with its timer. A break has none, nor has a focus whose record has not synced yet.
+    func stopFocus(_ run: PomodoroRun) {
+        if let segment = store.activeSegments.first(where: { store.focusRun(of: $0)?.id == run.id }) { return stop(segment) }
+        let title = store.taskTitle(for: run), state = run.state
+        guard feedbackRouter.perform({ try store.cancelActivePomodoro(phase: PomodoroPhaseToken(run: run)) }) == true,
+              let cancelled = store.pomodoroRuns.first(where: { $0.id == run.id }).map(PomodoroPhaseToken.init)
+        else { return }
+        registerUndo(
+            name: String(format: AppStrings.localized("timer.action.stopTaskFormat"), title),
+            message: String(format: AppStrings.localized("timer.toast.stoppedFormat"), title),
+            refusal: AppStrings.localized("undo.refused.timerChanged")
+        ) { try $0.reopenPomodoro(cancelled, in: state) }
     }
 
     /// Asks for the task that a record without one was for.
-    func presentClassification(of segment: TimeSegment, toastIn host: UIViewController) {
+    func presentClassification(of segment: TimeSegment) {
         presentationRouter.presentSingleTaskPicker(
             selectedTaskID: nil, context: .classify(isRunning: segment.endedAt == nil)
-        ) { [segmentID = segment.id, weak host] taskID in
-            host.map { classifyRecord(segmentID, to: taskID, toastIn: $0) } ?? false
+        ) { [segmentID = segment.id] taskID in
+            classifyRecord(segmentID, to: taskID)
         }
     }
 
     /// Classifies an unassigned running segment to `taskID` and records it as a
-    /// standard time-record undo step with an Undo toast.
+    /// standard time-record undo step.
     @discardableResult
-    func classifyRecord(_ segmentID: UUID, to taskID: UUID, toastIn host: UIViewController) -> Bool {
+    func classifyRecord(_ segmentID: UUID, to taskID: UUID) -> Bool {
         guard var draft = store.segmentEditorDraft(for: segmentID) else {
             feedbackRouter.present(SegmentMutationError.staleDraft)
             return false
@@ -184,7 +180,7 @@ extension SceneContext {
         let taskTitle = store.taskDisplay(for: taskID).title
         let name = String(format: AppStrings.localized("undo.record.classifiedFormat"), taskTitle)
         let toastMessage = String(format: AppStrings.localized("undo.record.classifiedToastFormat"), taskTitle)
-        return performRecordChange(name: name, toastIn: host, toastMessage: toastMessage) {
+        return performRecordChange(name: name, toastMessage: toastMessage) {
             try $0.commitSegmentDraft(draft)
         }
     }
@@ -195,11 +191,9 @@ extension SceneContext {
         else { return }
         let change = latest.change
         let actionName = String(format: AppStrings.localized(nameKey), taskTitle)
-        UndoToast.show(
-            onScreenOf: undoManager,
-            message: String(format: AppStrings.localized(messageKey), taskTitle, stopped),
-            actionName: actionName,
-            timerChange: change
+        undoManager?.record(
+            name: actionName, owner: store, timerChange: change,
+            message: String(format: AppStrings.localized(messageKey), taskTitle, stopped)
         ) { [feedbackRouter, store] in
             do {
                 return try store.undoTimerChange(change).events.isEmpty
@@ -212,14 +206,6 @@ extension SceneContext {
                 return .failed
             }
         }
-    }
-
-    private func confirmFocusEnd(message: String?, actionTitle: String, action: @escaping () -> Void) {
-        feedbackRouter.present(AppSceneFeedback(
-            title: AppStrings.localized("pomodoro.stop.confirm.title"),
-            message: message,
-            confirmation: (actionTitle, action)
-        ))
     }
 }
 

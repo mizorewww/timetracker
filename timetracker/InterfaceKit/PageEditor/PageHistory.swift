@@ -47,13 +47,9 @@ final class PageHistory {
         }
     }
 
-    /// With a `message`, `host` shows a toast that offers to take the step back.
-    func record(_ step: Step, in context: SceneContext, toastIn host: UIViewController? = nil, message: String? = nil) {
-        let undo = { self.takeBack(step, in: context) }
-        if let host, let message {
-            UndoToast.show(in: host, message: message, actionName: step.name, allowsRedo: true, undo: undo)
-        } else {
-            context.undoManager?.record(name: step.name, owner: step, allowsRedo: true, retainOwner: true, handler: undo)
+    func record(_ step: Step, in context: SceneContext, message: String? = nil) {
+        context.undoManager?.record(name: step.name, owner: step, allowsRedo: true, retainOwner: true, message: message) {
+            self.takeBack(step, in: context)
         }
     }
 

@@ -31,16 +31,15 @@ extension TimeTrackerStore {
     /// Returns false when the run had already left that phase.
     @discardableResult
     func cancelActivePomodoro(phase: PomodoroPhaseToken) throws -> Bool {
-        let focusSegmentID = pomodoroRuns
-            .first { $0.id == phase.runID }?
-            .sessionID
-            .flatMap { sessionID in activeSegments.first { $0.sessionID == sessionID }?.id }
-        let didCancel = try performLedgerCommand {
+        try performLedgerCommand {
             try StoreScopedPomodoroCommandCoordinator(session: $0).cancel(phase: phase)
         }.events.isEmpty == false
-        if didCancel, let focusSegmentID {
-            recordRecentlyStopped(segmentID: focusSegmentID)
-        }
-        return didCancel
+    }
+
+    /// Returns false when the run changed since `cancelActivePomodoro`, or another one goes on.
+    func reopenPomodoro(_ cancelled: PomodoroPhaseToken, in state: PomodoroState) throws -> Bool {
+        try performLedgerCommand {
+            try StoreScopedPomodoroCommandCoordinator(session: $0).reopen(cancelled, in: state)
+        }.events.isEmpty == false
     }
 }

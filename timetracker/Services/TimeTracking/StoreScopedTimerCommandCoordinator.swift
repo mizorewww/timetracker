@@ -130,6 +130,7 @@ struct StoreScopedTimerCommandCoordinator {
         if let restart = try ledger.time.restartRecentTimer(
             taskID: taskID,
             source: source,
+            alongside: alongside,
             segmentID: segmentID,
             endedAt: nextStart
         ) {
@@ -228,22 +229,8 @@ struct StoreScopedTimerCommandCoordinator {
 
         switch change {
         case .start:
-            if let stopped = try ledger.time.stoppedTimer(continuedBy: target) {
-                try requireShort(since: target.createdAt, in: ledger)
-                // It ran before: only what came after the stop is taken back.
-                ledger.note(target)
-                target.endedAt = stopped.endedAt
-                // `createdAt` after the stop is what marks a restart, and there is none any more.
-                target.createdAt = stopped.createdAt
-                target.markMutated(at: ledger.now, deviceID: ledger.time.deviceID)
-                ledger.note(target)
-                if let session = try ledger.time.session(id: target.sessionID) {
-                    try ledger.time.updateEnd(of: session, from: ledger.time.segments(sessionIDs: [session.id]))
-                }
-                return nil
-            }
-
-            let switchTime = target.startedAt
+            let continued = try ledger.time.stoppedTimer(continuedBy: target)
+            let switchTime = continued == nil ? target.startedAt : target.createdAt
             let inheritedEnd = target.endedAt
             let runningAtT = try ledger.time.readableSegments(ledger.time.segmentsRunning(at: ledger.now))
             var runningTaskIDs = Set(runningAtT.filter { $0.id != target.id }.map(\.taskID))
@@ -255,10 +242,23 @@ struct StoreScopedTimerCommandCoordinator {
             for previous in endedAtSwitch { try requireTask(of: previous, in: ledger) }
             if endedAtSwitch.isEmpty { try requireShort(since: switchTime, in: ledger) }
 
-            for sibling in try ledger.time.segments(sessionIDs: [target.sessionID]) {
-                ledger.note(sibling)
+            if let continued {
+                // It ran before: only what came after the stop is taken back.
+                ledger.note(target)
+                target.endedAt = continued.endedAt
+                // `createdAt` after the stop is what marks a restart, and there is none any more.
+                target.createdAt = continued.createdAt
+                target.markMutated(at: ledger.now, deviceID: ledger.time.deviceID)
+                ledger.note(target)
+                if let session = try ledger.time.session(id: target.sessionID) {
+                    try ledger.time.updateEnd(of: session, from: ledger.time.segments(sessionIDs: [session.id]))
+                }
+            } else {
+                for sibling in try ledger.time.segments(sessionIDs: [target.sessionID]) {
+                    ledger.note(sibling)
+                }
+                try ledger.time.softDeleteSegment(segmentID: target.id)
             }
-            try ledger.time.softDeleteSegment(segmentID: target.id)
 
             var pendingSegmentID = replacementID
             var resumedID: UUID?

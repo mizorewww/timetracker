@@ -2,13 +2,16 @@ import Foundation
 import SwiftData
 
 nonisolated extension SwiftDataTimeTrackingRepository {
-    /// Continues a timer that was stopped moments ago. A new segment and session
+    /// Continues a timer that was stopped moments ago, unless the time since
+    /// belongs to another record. `alongside` others, those that ran beside it
+    /// before and since do not count. A new segment and session
     /// replace the old ones: their new identity keeps a late stop command or a
     /// dismissed Live Activity of the old ones from affecting them, and so does
     /// a change of the old record on another device.
     func restartRecentTimer(
         taskID: UUID,
         source: TimeSessionSource,
+        alongside: Bool,
         segmentID: UUID? = nil,
         endedAt: Date? = nil
     ) throws -> (segment: TimeSegment, replaced: TimeSegment)? {
@@ -18,8 +21,9 @@ nonisolated extension SwiftDataTimeTrackingRepository {
             .max(by: { ($0.endedAt ?? .distantFuture) < ($1.endedAt ?? .distantFuture) }),
             let previousEnd = previous.endedAt,
             previousEnd <= now,
-            // Nothing else was started in between.
-            recent.allSatisfy({ ($0.endedAt ?? .distantFuture) <= previousEnd || $0.startedAt < previousEnd }),
+            recent.allSatisfy({
+                ($0.endedAt ?? .distantFuture) <= previousEnd || alongside && $0.startedAt < previousEnd
+            }),
             now.timeIntervalSince(previousEnd) < TimerRapidRestartPolicy.maximumGap,
             TimerRapidRestartPolicy.supportsCoalescing(source),
             let restart = try continueSegment(previous, replacementID: segmentID, endedAt: endedAt) else { return nil }

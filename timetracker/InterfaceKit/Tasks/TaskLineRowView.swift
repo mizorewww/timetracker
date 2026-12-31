@@ -90,6 +90,7 @@ final class TaskLineRowView: UIView {
             view.setContentHuggingPriority(.required, for: .horizontal)
             view.setContentCompressionResistancePriority(.required, for: .horizontal)
         }
+        for button in [completionButton, insertButton, timerButton] { button.fillsRowHeight = true }
         for view in [textStack, noteStack, insertButton, timerButton] { row.addArrangedSubview(view) }
         row.alignment = .top
         addSubview(completionButton)

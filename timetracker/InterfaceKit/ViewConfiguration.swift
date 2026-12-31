@@ -102,6 +102,7 @@ private final class ViewConfigurationContentView<Content: UIView>: UIView, UICon
         guard let start = places.map(\.frame.minX).min(), point.x >= start - Theme.minimumTarget / 2,
               let nearest = places.min(by: { abs($0.frame.midX - point.x) < abs($1.frame.midX - point.x) }),
               (nearest.frame.minY - 12 ... nearest.frame.maxY + 12).contains(point.y)
+              || (nearest.button as? PressableButton)?.fillsRowHeight == true
         else { return hit }
         return nearest.button
     }

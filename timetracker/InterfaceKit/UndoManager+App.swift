@@ -88,6 +88,11 @@ extension UndoManager {
         (topRetainedOwner as? PageHistory.Step).map { undoMenuTitle(forUndoActionName: $0.name) } ?? undoMenuItemTitle
     }
 
+    /// What is being typed becomes a step.
+    func endTyping() {
+        NotificationCenter.default.post(name: .undoManagerWillRecordStep, object: self)
+    }
+
     /// Single registration entry point for the window's undo history.
     /// Registration stays disabled outside this call so system typing/paste never leak in.
     /// What is being typed becomes a step before this one, unless this one is typing too (`allowsRedo`).
@@ -105,7 +110,7 @@ extension UndoManager {
         showsToast: Bool = true,
         handler: @escaping () -> UndoStepOutcome
     ) -> AnyObject {
-        if allowsRedo == false, endsTyping { NotificationCenter.default.post(name: .undoManagerWillRecordStep, object: self) }
+        if allowsRedo == false, endsTyping { endTyping() }
         let wasDisabled = isUndoRegistrationEnabled == false
         let manualGroup = groupsByEvent == false
         if wasDisabled { enableUndoRegistration() }

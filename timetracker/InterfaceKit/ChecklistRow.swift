@@ -171,9 +171,11 @@ final class ChecklistRowView: UIStackView, UIGestureRecognizerDelegate {
         // The list only gets its place above the keyboard after the caret is in the title.
         NotificationCenter.default.addObserver(self, selector: #selector(revealTitle), name: UIResponder.keyboardDidShowNotification, object: nil)
         completionButton.onlyAction(for: .primaryActionTriggered) { [weak self] in
-            // Saves a title still being typed first.
-            self?.titleView.resignFirstResponder()
-            self?.content?.onToggle()
+            guard let self else { return }
+            // Saves a title still being typed first. An item of a checklist stays where it is, and
+            // the keyboard with it: the list would move under the finger.
+            if content?.isSquare != true || isEmptied { titleView.resignFirstResponder() }
+            content?.onToggle()
         }
     }
 
@@ -204,6 +206,7 @@ final class ChecklistRowView: UIStackView, UIGestureRecognizerDelegate {
         titleView.accessibilityLabel = content.placeholder
         titleView.accessibilityHint = AppStrings.localized("inbox.editTitleHint")
         titleView.onReturn = content.onReturn
+        titleView.onEndTyping = content.isSquare ? { [weak self] in self?.endTyping() } : nil
         titleView.onDeleteEmpty = content.onDeleteEmpty
         titleView.returnKeyType = content.onReturn == nil ? .done : .next
         let hasSubtitle = content.subtitle?.isEmpty == false
@@ -281,9 +284,24 @@ final class ChecklistRowView: UIStackView, UIGestureRecognizerDelegate {
     private func commit() {
         titleView.isUserInteractionEnabled = false
         updateTrailing(isEditing: false)
-        guard let content else { return }
+        guard content != nil else { return }
         if isEmptied, titleBefore.isEmpty == false { undoManager?.showNotRenamed(titleBefore) }
-        if let title = typedTitle { content.onRename(title) } else { showTitle() }
-        content.onEndEditing?()
+        if typedTitle == nil { showTitle() }
+        saveTitle()
+    }
+
+    /// What was typed so far is a step of its own, and the editing goes on.
+    private func endTyping() {
+        guard isEmptied == false else { return _ = titleView.resignFirstResponder() }
+        titleView.unmarkText()
+        titleView.undoManager?.removeAllActions()
+        saveTitle()
+        titleBefore = titleView.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        isPartSaved = false
+    }
+
+    private func saveTitle() {
+        if let title = typedTitle { content?.onRename(title) }
+        content?.onEndEditing?()
     }
 }

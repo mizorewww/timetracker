@@ -72,6 +72,7 @@ final class ProjectChecklistSection {
                 session.updateChecklistItem(id: id) { $0.title = title }
             },
             onToggle: { [self] in
+                context.undoManager?.endTyping()
                 let before = session.stored
                 session.toggleChecklistItem(id: id)
                 let updated = session.draft.checklistItems.first { $0.id == id }

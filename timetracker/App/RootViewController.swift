@@ -27,7 +27,7 @@ final class RootViewController: UIViewController {
         guard let field = viewIfLoaded?.window?.firstResponder, let typed = field.undoManager,
               typed !== context.undoManager, typed.canUndo
         else { return }
-        field.resignFirstResponder()
+        if let save = (field as? FormTextView)?.onEndTyping { save() } else { field.resignFirstResponder() }
     }
 
     init(context: SceneContext) {

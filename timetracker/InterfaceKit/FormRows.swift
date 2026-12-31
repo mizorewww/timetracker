@@ -570,6 +570,8 @@ final class FormTextView: GrowingTextView {
 
     var onReturn: (() -> Void)?
     var onDeleteEmpty: (() -> Void)?
+    /// Saves what was typed before a step of the window is recorded. Without it the editing ends.
+    var onEndTyping: (() -> Void)?
     var onAccessibilityActivate: (() -> Void)?
 
     override func accessibilityActivate() -> Bool {

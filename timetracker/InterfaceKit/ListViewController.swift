@@ -692,8 +692,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         withDestinationIndexPath destination: IndexPath?
     ) -> UICollectionViewDropProposal {
         guard let source = session.localDragSession?.items.first?.localObject as? String,
-              let target = destination.flatMap({ dataSource.sectionIdentifier(for: $0.section) }),
-              canMoveRows(from: source, to: target)
+              let target = dropSection(of: session, at: destination)
         else {
             dropParentRowID = nil
             return UICollectionViewDropProposal(operation: .cancel)
@@ -704,7 +703,21 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
             rowIDs.insert(drag.rowID, at: gap(among: rowIDs, session: session))
             return dropParent(ofRow: drag.rowID, in: rowIDs, sideways: sideways(session))
         }
-        return UICollectionViewDropProposal(operation: .move, intent: .insertAtDestinationIndexPath)
+        let isInside = destination?.section == index(ofSection: target)
+        return UICollectionViewDropProposal(operation: .move, intent: isInside ? .insertAtDestinationIndexPath : .unspecified)
+    }
+
+    /// The section that takes the dragged row. Above the first row of its own it becomes the first.
+    private func dropSection(of session: any UIDropSession, at destination: IndexPath?) -> String? {
+        guard let source = session.localDragSession?.items.first?.localObject as? String else { return nil }
+        if let target = destination.flatMap({ dataSource.sectionIdentifier(for: $0.section) }), canMoveRows(from: source, to: target) {
+            return target
+        }
+        guard let section = index(ofSection: source),
+              let first = collectionView.layoutAttributesForItem(at: IndexPath(item: 0, section: section)),
+              session.location(in: collectionView).y < first.frame.minY
+        else { return nil }
+        return source
     }
 
     /// Where the gap for the dragged row is, among the others. The system tells
@@ -721,15 +734,15 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
     /// above the section's title row, wherever the gap was shown.
     func collectionView(_: UICollectionView, performDropWith coordinator: any UICollectionViewDropCoordinator) {
         guard let item = coordinator.items.first, let source = item.sourceIndexPath,
-              let proposed = coordinator.destinationIndexPath,
               let id = dataSource.itemIdentifier(for: source),
-              let sectionID = dataSource.sectionIdentifier(for: proposed.section)
+              let sectionID = dropSection(of: coordinator.session, at: coordinator.destinationIndexPath),
+              let section = index(ofSection: sectionID)
         else { return }
         var snapshot = dataSource.snapshot()
         let others = snapshot.itemIdentifiers(inSection: sectionID).filter { $0 != id }
         let target = destination(
             ofRowAt: source,
-            proposed: IndexPath(item: gap(among: others, session: coordinator.session), section: proposed.section)
+            proposed: IndexPath(item: gap(among: others, session: coordinator.session), section: section)
         )
         if target != source {
             if others.indices.contains(target.item) {

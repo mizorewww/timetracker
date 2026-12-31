@@ -629,7 +629,8 @@ final class DayTimelineViewController: UIViewController,
         cv.dequeueConfiguredReusableSupplementary(using: axisLineReg, for: ip)
     }
 
-    func collectionView(_: UICollectionView, willDisplay _: UICollectionViewCell, forItemAt _: IndexPath) {
+    func collectionView(_: UICollectionView, willDisplay cell: UICollectionViewCell, forItemAt _: IndexPath) {
+        keepTextInSight(cell)
         if !resizeOverlay.isHidden { collectionView.bringSubviewToFront(resizeOverlay) }
     }
 
@@ -644,7 +645,14 @@ final class DayTimelineViewController: UIViewController,
         }
     }
 
-    func scrollViewDidScroll(_: UIScrollView) { if activeDrop != nil { updateDropPlaceholder() } }
+    func scrollViewDidScroll(_: UIScrollView) {
+        if activeDrop != nil { updateDropPlaceholder() }
+        collectionView.visibleCells.forEach(keepTextInSight)
+    }
+
+    private func keepTextInSight(_ cell: UICollectionViewCell) {
+        (cell as? any TimelineScrollingBlock)?.visibleTop = collectionView.contentOffset.y + collectionView.adjustedContentInset.top - cell.frame.minY
+    }
 
     func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         guard recognizer === edgePan else { return true }

@@ -30,11 +30,22 @@ private func sizeTimePill(_ label: UILabel, maxWidth: CGFloat) -> CGSize {
     return CGSize(width: min(max(0, maxWidth), ceil(sz.width) + 8), height: ceil(sz.height) + 4)
 }
 
+/// A block longer than the screen, whose text stays in sight as it scrolls away.
+protocol TimelineScrollingBlock: UICollectionViewCell {
+    /// Where the visible part of the block begins.
+    var visibleTop: CGFloat { get set }
+}
+
+private extension TimelineScrollingBlock {
+    /// How far the text goes down to `visibleTop`, but not out of the block.
+    func textShift(textBottom: CGFloat) -> CGFloat { min(max(0, visibleTop), max(0, bounds.height - textBottom - 2)) }
+}
+
 // MARK: - Plan Block Cell
 
 /// The time, the task and today's step beside a capsule. Side by side with
 /// others the capsule becomes a bar and the circle moves below the text.
-final class TimelinePlanBlockCell: UICollectionViewCell {
+final class TimelinePlanBlockCell: UICollectionViewCell, TimelineScrollingBlock {
     static let standardCapsuleX: CGFloat = 2
     static let standardCapsuleWidth: CGFloat = 40
     static let standardTrackCenterX: CGFloat = standardCapsuleX + standardCapsuleWidth / 2
@@ -42,6 +53,7 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
 
     var onToggleComplete: (() -> Void)?
     var isDragged: ((UUID) -> Bool)?
+    var visibleTop: CGFloat = 0 { didSet { if max(0, visibleTop) != max(0, oldValue) { setNeedsLayout() } } }
     private(set) var lineID: UUID?
 
     private let capsuleView = UIView()
@@ -52,6 +64,9 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
     private let noteLabel = UILabel()
     private lazy var textStack = UIStackView(arrangedSubviews: [metaLabel, titleLabel, noteLabel])
     private let checkboxButton = PressableButton()
+    private var isNarrow = false
+    private var textTop: Constraint?
+    private var checkboxTop: Constraint?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -99,6 +114,16 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
         if lineID.flatMap({ isDragged?($0) }) != true { alpha = 1 }
     }
 
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        contentView.layoutIfNeeded()
+        let checkBottom = isNarrow ? textStack.bounds.height + Theme.minimumTarget : Theme.minimumTarget + 2
+        let shift = textShift(textBottom: 2 + max(textStack.bounds.height, checkBottom))
+        textTop?.update(offset: 2 + shift)
+        checkboxTop?.update(offset: min(4, (bounds.height - Theme.minimumTarget) / 2) + shift)
+        contentView.layoutIfNeeded()
+    }
+
     func setCheckboxHidden(_ hidden: Bool) { checkboxButton.isHidden = hidden }
 
     private func updateBorderColor() { capsuleView.layer.borderColor = Theme.runningTime.resolvedColor(with: traitCollection).cgColor }
@@ -108,6 +133,8 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
         let p = item.presentation
         let (lanes, narrow) = (item.placement.laneCount, item.placement.isNarrowConflict)
         let crowded = lanes >= 3 && narrow
+        isNarrow = narrow
+        checkboxTop = nil
         let style: UIFont.TextStyle = .caption1
 
         // While it runs the color comes down from the top.
@@ -160,12 +187,11 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
                 $0.top.equalTo(textStack.snp.bottom)
             } else {
                 $0.trailing.equalToSuperview()
-                $0.top.lessThanOrEqualToSuperview().offset(4)
-                $0.centerY.equalToSuperview().priority(.medium)
+                checkboxTop = $0.top.equalToSuperview().offset(4).constraint
             }
         }
         textStack.snp.remakeConstraints {
-            $0.top.equalToSuperview().offset(2)
+            textTop = $0.top.equalToSuperview().offset(2).constraint
             if narrow {
                 $0.leading.equalTo(capsuleView.snp.trailing).offset(4)
                 $0.trailing.equalToSuperview().inset(2)
@@ -195,6 +221,8 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
             item.isRunning ? AppStrings.running : nil,
             p.isCompleted ? AppStrings.localized("editor.checklist.state.completed") : nil,
         ].compactMap(\.self).joined(separator: ", ")
+        // The new constraints begin at the top again.
+        setNeedsLayout()
     }
 
     /// That it runs into its neighbor, or "yesterday" or "tomorrow", takes the
@@ -270,7 +298,8 @@ final class TimelineGapCell: UICollectionViewCell {
 
 // MARK: - Actual Segment Cell
 
-final class TimelineActualSegmentCell: UICollectionViewCell {
+final class TimelineActualSegmentCell: UICollectionViewCell, TimelineScrollingBlock {
+    var visibleTop: CGFloat = 0 { didSet { if max(0, visibleTop) != max(0, oldValue) { setNeedsLayout() } } }
     private let solidBar = UIView()
     private let titleLabel = UILabel()
     private let runningDot = UIView()
@@ -359,6 +388,8 @@ final class TimelineActualSegmentCell: UICollectionViewCell {
             runningDot.frame = CGRect(x: x, y: durY + (durH - 6) / 2, width: 6, height: 6)
             elapsedLabel.frame = CGRect(x: durX, y: durY, width: max(0, b.width - durX - 4), height: durH)
         }
+        let shift = textShift(textBottom: (isNarrow ? runningDot : elapsedLabel).frame.maxY)
+        for view in [titleLabel, runningDot, elapsedLabel] { view.frame.origin.y += shift }
     }
 }
 

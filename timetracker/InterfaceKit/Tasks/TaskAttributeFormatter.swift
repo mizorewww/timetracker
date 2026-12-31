@@ -352,6 +352,13 @@ nonisolated enum TaskAttributeFormatter {
         return nil
     }
 
+    /// How often the task repeats, and how much of its goal is done on the day it acts on.
+    @MainActor
+    static func goalTexts(of task: TaskNode, actionTask: TaskNode?, in store: TimeTrackerStore) -> [String?] {
+        let recurrence = store.recurrenceSummary(forTemplateTaskID: store.repeatingTaskID(for: task.id))
+        return [recurrence?.isEnabled == true ? recurrence?.summaryText : nil, quantityText(of: [actionTask, task], in: store)]
+    }
+
     static func completedDateText(
         _ date: Date,
         now: Date = Date(),

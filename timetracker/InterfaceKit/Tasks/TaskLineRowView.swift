@@ -7,7 +7,6 @@ final class TaskLineRowView: UIView {
     struct Content: Hashable {
         let taskID: UUID
         let title: String
-        var isRepeating = false
         /// Nil where there is nothing to tick yet.
         let isCompleted: Bool?
         let colorHex: String
@@ -157,7 +156,6 @@ final class TaskLineRowView: UIView {
         textStack.accessibilityLabel = content.title
         textStack.accessibilityValueBlock = { [weak self] in
             ListFormatter.localizedString(byJoining: [
-                content.isRepeating ? AppStrings.localized("task.recurrence.row.generated") : nil,
                 content.detail.nilIfEmpty, content.spokenNote ?? content.note,
                 content.hasRunningSubtask || content.runningSince != nil ? AppStrings.running : nil,
                 content.runningSince == nil ? nil : self?.elapsedLabel.text,
@@ -168,20 +166,7 @@ final class TaskLineRowView: UIView {
 
     private func showTitle(_ content: Content) {
         let font = UIFont.preferredFont(forTextStyle: .body, compatibleWith: traitCollection)
-        let title = NSMutableAttributedString(
-            attributedString: .strikethrough(content.title, completed: content.isCompleted == true, font: font)
-        )
-        if content.isRepeating, let image = UIImage(systemName: "repeat") {
-            title.append(NSAttributedString(string: " ", attributes: [.font: font]))
-            // The symbol takes its size from the font, as a letter does.
-            let symbol = NSMutableAttributedString(attachment: NSTextAttachment(image: image))
-            symbol.addAttributes([
-                .font: UIFont.preferredFont(forTextStyle: .footnote, compatibleWith: traitCollection),
-                .foregroundColor: UIColor.secondaryLabel,
-            ], range: NSRange(location: 0, length: symbol.length))
-            title.append(symbol)
-        }
-        titleLabel.attributedText = title
+        titleLabel.attributedText = .strikethrough(content.title, completed: content.isCompleted == true, font: font)
     }
 
     private func updateForContentSize() {

@@ -66,6 +66,9 @@ final class TimelinePlanBlockCell: UICollectionViewCell, TimelineScrollingBlock 
     private let checkboxButton = PressableButton()
     private static let checkboxReach: CGFloat = 8
     private var isNarrow = false
+    private var timeText = ""
+    private var metaText = NSAttributedString()
+    private var titleLines = 2
     private var textTop: Constraint?
     private var checkboxTop: Constraint?
 
@@ -118,10 +121,27 @@ final class TimelinePlanBlockCell: UICollectionViewCell, TimelineScrollingBlock 
     override func layoutSubviews() {
         super.layoutSubviews()
         contentView.layoutIfNeeded()
+        fitText(to: textStack.bounds.width)
         let checkBottom = isNarrow ? textStack.bounds.height + Theme.minimumTarget : Theme.minimumTarget + 2
         let shift = textShift(textBottom: 2 + max(textStack.bounds.height, checkBottom))
         textTop?.update(offset: 2 + shift)
         checkboxTop?.update(offset: min(4, (bounds.height - Theme.minimumTarget) / 2) + shift)
+        contentView.layoutIfNeeded()
+    }
+
+    /// The time gives up what follows it before it shrinks. Where it would break within a time of day, there is
+    /// only the first line of the title.
+    private func fitText(to width: CGFloat) {
+        guard width > 0 else { return }
+        let attributes = metaText.attributes(at: 0, effectiveRange: nil)
+        func fits(_ text: String) -> Bool { ceil((text as NSString).size(withAttributes: attributes).width) <= width }
+        let isTimeWhole = isNarrow == false || timeText.components(separatedBy: "–").allSatisfy { fits("\($0)–") }
+        let meta = isNarrow || fits(metaText.string) ? metaText : NSAttributedString(string: timeText, attributes: attributes)
+        if metaLabel.attributedText != meta { metaLabel.attributedText = meta }
+        metaLabel.hide(when: isTimeWhole == false)
+        noteLabel.hide(when: isTimeWhole == false || noteLabel.attributedText?.length ?? 0 == 0)
+        titleLabel.numberOfLines = isTimeWhole ? titleLines : 1
+        titleLabel.lineBreakMode = isTimeWhole ? .byTruncatingTail : .byCharWrapping
         contentView.layoutIfNeeded()
     }
 
@@ -152,12 +172,14 @@ final class TimelinePlanBlockCell: UICollectionViewCell, TimelineScrollingBlock 
         iconView.isHidden = narrow
         iconView.image = UIImage(systemName: p.symbolName, withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .semibold))
 
-        metaLabel.attributedText = meta(item, style: style)
+        timeText = item.timeRangeText
+        metaText = meta(item, style: style)
+        metaLabel.attributedText = metaText
         // The end may go below the start, but must be there.
         metaLabel.numberOfLines = narrow ? 3 : 1
         metaLabel.adjustsFontSizeToFitWidth = !narrow
         let titleStyle: UIFont.TextStyle = narrow ? .footnote : .subheadline
-        titleLabel.numberOfLines = crowded ? 4 : 2
+        titleLines = crowded ? 4 : 2
         titleLabel.attributedText = .strikethrough(p.title, completed: p.isCompleted && p.stepText == nil, font: Theme.font(titleStyle, weight: .semibold, compatibleWith: traitCollection), color: p.isCompleted ? .secondaryLabel : .label)
         let noteFont = Theme.font(style, compatibleWith: traitCollection)
         let notes: [NSAttributedString] = [
@@ -197,7 +219,7 @@ final class TimelinePlanBlockCell: UICollectionViewCell, TimelineScrollingBlock 
             textTop = $0.top.equalToSuperview().offset(2).constraint
             if narrow {
                 $0.leading.equalTo(capsuleView.snp.trailing).offset(4)
-                $0.trailing.equalToSuperview().inset(2)
+                $0.trailing.equalToSuperview()
                 $0.bottom.lessThanOrEqualToSuperview().inset(Theme.minimumTarget)
             } else {
                 $0.leading.equalToSuperview().offset(Self.standardTextLeading)

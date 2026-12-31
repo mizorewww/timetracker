@@ -59,7 +59,7 @@ final class ProjectCategoryHeaderCellView: UIView {
             view.setContentCompressionResistancePriority(.required, for: .horizontal)
         }
 
-        let identity = UIStackView(arrangedSubviews: [iconView, titleLabel, forecastIcon, countLabel, chevron, UIView()])
+        let identity = UIStackView(arrangedSubviews: [iconView, titleLabel, forecastIcon, countLabel, chevron])
         identity.spacing = 8
         identity.alignment = .center
         identity.isUserInteractionEnabled = false
@@ -80,6 +80,8 @@ final class ProjectCategoryHeaderCellView: UIView {
         rowStack.alignment = .center
         rowStack.spacing = 4
         rowStack.addArrangedSubview(headerTapArea)
+        // Blank, so that next to the menu it is the menu's.
+        rowStack.addArrangedSubview(UIView())
         rowStack.addArrangedSubview(menuButton)
         headerTapArea.snp.makeConstraints { make in
             make.height.greaterThanOrEqualTo(Theme.minimumTarget)

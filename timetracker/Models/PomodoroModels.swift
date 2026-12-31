@@ -214,12 +214,12 @@ extension PomodoroRun {
     /// `startedAt` is that of the last focus.
     var firstStart: Date { min(createdAt, startedAt ?? createdAt) }
 
-    /// Whether `record` is a focus of this finished run. The run keeps no link to
+    /// Whether `record` is a focus of this run. The run keeps no link to
     /// its records: they are those of its task from while it went on.
     func isRecorded(in record: TimeSegment) -> Bool {
-        guard record.taskID == taskID, let endedAt else { return false }
+        guard record.taskID == taskID else { return false }
         return record.sessionID == sessionID
-            || (record.source == .pomodoro && record.startedAt < endedAt && record.endedAt ?? .distantFuture > firstStart)
+            || (record.source == .pomodoro && record.startedAt < endedAt ?? .distantFuture && record.endedAt ?? .distantFuture > firstStart)
     }
 
     /// The current phase deadline is derived from persisted phase state instead

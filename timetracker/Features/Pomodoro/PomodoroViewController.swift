@@ -203,9 +203,7 @@ final class PomodoroViewController: ListViewController {
             case .interrupted: ("exclamationmark.circle.fill", .secondaryLabel)
             }
             let rounds = "\(run.completedFocusRounds)/\(run.targetRounds) \(AppStrings.localized("pomodoro.roundUnit"))"
-            let recorded = store.ledgerDomainStore.segments(forTaskIDs: [run.taskID]).filter {
-                run.endedAt == nil ? $0.source == .pomodoro && $0.startedAt >= run.firstStart : run.isRecorded(in: $0)
-            }.reduce(0) {
+            let recorded = store.ledgerDomainStore.segments(forTaskIDs: [run.taskID]).filter(run.isRecorded).reduce(0) {
                 $0 + TrackedTimePolicy.elapsedSeconds(startedAt: $1.startedAt, endedAt: $1.endedAt, now: Date())
             }
             return ListRow.detail(id: "run.\(run.id)", DetailRow(

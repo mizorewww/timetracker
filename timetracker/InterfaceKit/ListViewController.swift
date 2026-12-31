@@ -170,7 +170,10 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         view.addSubview(collectionView)
         // The list ends above the keyboard, which makes UIKit scroll the edited
         // row into view.
-        if listAppearance == .grouped || listAppearance == .insetGrouped { view.backgroundColor = Theme.background }
+        if listAppearance == .grouped || listAppearance == .insetGrouped {
+            view.backgroundColor = Theme.background
+            collectionView.backgroundColor = Theme.background
+        }
         view.keyboardLayoutGuide.usesBottomSafeArea = false
         collectionView.snp.makeConstraints { make in
             make.top.horizontalEdges.equalToSuperview()

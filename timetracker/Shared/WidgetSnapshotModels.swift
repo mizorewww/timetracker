@@ -7,27 +7,21 @@ nonisolated struct WidgetSnapshot: Codable, Equatable, Sendable {
     var generatedAt: Date
     /// Those running, the oldest first.
     var activeTimers: [WidgetTimerSnapshot]
-    var slots: [TimerSlot] = []
-    /// When a timer last started or stopped.
-    var changedAt = Date.distantPast
-    /// Nothing ran before that change.
-    var wasIdle = false
+    var board = TimerBoard()
     var recentTasks: [WidgetRecentTaskSnapshot] = []
     var suggestions: [SystemSurfaceSuggestionSlot] = []
-    /// Takes back that change.
-    var undo: TimerUndo? = nil
 
-    /// From then on the change can no longer be undone, and what was held or stopped can be tapped.
-    var settlesAt: Date {
-        changedAt.addingTimeInterval(TimerSlot.hold)
-    }
-
-    func isSettled(at date: Date) -> Bool {
-        settlesAt <= date
-    }
-
-    var hiddenCount: Int {
-        activeTimers.count - slots.count { $0.stoppedAt == nil }
+    /// What the small widget shows: when nothing runs, tasks are suggested in the places that are free.
+    func smallPlaces(at date: Date) -> [SurfacePlace] {
+        var places = board.places(at: date, isAmongSuggestions: true)
+        guard activeTimers.isEmpty else { return places }
+        for (number, index) in places.indices.filter({ places[$0] == .empty }).enumerated() {
+            guard let tile = tile(number, at: date) else { break }
+            // Undo was in the last until the board had settled.
+            let isFree = board.settlesAt.addingTimeInterval(index < TimerSlot.count ? 0 : TimerSlot.hold) <= date
+            places[index] = .suggestion(tile.task, canStart: tile.isReady && isFree)
+        }
+        return places
     }
 
     /// What is suggested from the newest slot that has begun by `date`.
@@ -59,7 +53,7 @@ nonisolated struct WidgetSnapshot: Codable, Equatable, Sendable {
 
     /// When something looks different without a new snapshot.
     var changeDates: [Date] {
-        (suggestions.map(\.from) + [settlesAt]).flatMap { [$0, $0.addingTimeInterval(TimerSlot.hold)] }
+        (suggestions.map(\.from) + [board.settlesAt]).flatMap { [$0, $0.addingTimeInterval(TimerSlot.hold)] }
             + activeTimers.compactMap(\.endsAt)
     }
 

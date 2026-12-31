@@ -18,30 +18,26 @@ struct TimeTrackerLiveActivityWidget: Widget {
                 .activitySystemActionForegroundColor(.white)
                 .widgetURL(SystemSurfaceDeepLinks.today)
         } dynamicIsland: { context in
-            let slots = context.state.slots ?? []
-            let isSettled = context.state.isSettled(isStale: context.isStale)
+            let places = context.state.places(isStale: context.isStale)
             return DynamicIsland {
                 // The first slot is beside the camera: below it is only room for one more and the footer.
                 DynamicIslandExpandedRegion(.leading) {
-                    if let first = slots.first {
-                        TimerSlotTitle(slot: first, isSettled: isSettled, isNarrow: true)
-                            .frame(height: TimerSlotStop.size)
-                            .liveActivityTextSize()
-                    }
+                    TimerSlotTitle(place: places[0], isNarrow: true)
+                        .frame(height: TimerSlotStop.size)
+                        .liveActivityTextSize()
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    if let first = slots.first {
-                        TimerSlotStop(slot: first, isSettled: isSettled)
-                            .liveActivityTextSize()
-                    }
+                    TimerSlotStop(place: places[0])
+                        .liveActivityTextSize()
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(spacing: 0) {
-                        ForEach(slots.dropFirst()) { slot in
-                            TimerSlotView(slot: slot, isSettled: isSettled, isNarrow: true)
+                        // Once it is there it stays, so that nothing below it moves.
+                        if context.state.board?.slots.count == TimerSlot.count {
+                            TimerSlotView(place: places[1], isNarrow: true)
                                 .frame(height: TimerSlotStop.size)
                         }
-                        LiveActivityFooter(state: context.state, isStale: context.isStale)
+                        LiveActivityFooter(place: places.last)
                     }
                     // The space between the regions is height that the footer needs.
                     .padding(.top, -8)

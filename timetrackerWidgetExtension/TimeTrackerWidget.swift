@@ -53,7 +53,7 @@ struct ActiveTimerProvider: TimelineProvider {
         return WidgetSnapshot(
             generatedAt: now,
             activeTimers: [timer],
-            slots: [TimerSlot(timer: timer)],
+            board: TimerBoard(slots: [TimerSlot(timer: timer)]),
             recentTasks: [next],
             suggestions: [SystemSurfaceSuggestionSlot(from: now, taskIDs: [next.taskID])]
         )

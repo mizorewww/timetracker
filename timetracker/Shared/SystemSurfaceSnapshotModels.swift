@@ -72,7 +72,7 @@ nonisolated struct SystemSurfaceTimerSnapshot: Codable, Hashable, Identifiable, 
     }
 }
 
-/// The latest start or stop, as long as the widget and the Live Activity offer to undo it.
+/// The latest start or stop, as long as it can be undone outside the app.
 nonisolated struct TimerUndo: Codable, Hashable, Sendable {
     enum Kind: String, Codable, Hashable, Sendable {
         case start
@@ -84,18 +84,13 @@ nonisolated struct TimerUndo: Codable, Hashable, Sendable {
     var taskTitle: String
 }
 
-/// One of the two places for a timer on the widget, the Lock Screen and the Dynamic Island.
-///
-/// The system may draw a surface long after it changed, and until then a tap lands on what
-/// the new one has in that place. So a slot changes its timer only when a timer starts or
-/// stops, never because time passes.
+/// A timer in one of the two slots, and once stopped until another timer needs the slot.
 nonisolated struct TimerSlot: Codable, Hashable, Identifiable, Sendable {
     /// For how long after a change what can be tapped now stays off where something else was.
     static let hold: TimeInterval = 90
     static let count = 2
 
     var timer: SystemSurfaceTimerSnapshot
-    /// Once stopped it stays until another timer needs the slot.
     var stoppedAt: Date?
     /// Whether its task can be started again.
     var canResume = false
@@ -107,31 +102,110 @@ nonisolated struct TimerSlot: Codable, Hashable, Identifiable, Sendable {
     }
 }
 
-nonisolated extension [TimerSlot] {
-    /// The slots once other timers run than those in `old`. `running` begins with the oldest;
+/// What a surface shows in one place. A tap there does this, or nothing where it says so.
+nonisolated enum SurfacePlace: Equatable {
+    case running(TimerSlot, canStop: Bool)
+    case ended(TimerSlot)
+    case resume(TimerSlot)
+    case suggestion(SystemSurfaceRecentTaskSnapshot, canStart: Bool)
+    case footer(undo: TimerUndo?, hiddenCount: Int)
+    case empty
+
+    var slot: TimerSlot? {
+        switch self {
+        case let .running(slot, _), let .ended(slot), let .resume(slot): slot
+        case .suggestion, .footer, .empty: nil
+        }
+    }
+}
+
+/// The two slots and the place of Undo below them, for the widget, the Lock Screen and the Dynamic Island.
+/// The system may draw a surface long after it changed, and until then a tap lands on what the new
+/// one has in that place. So what is new there is held while something else may still be seen.
+/// Only a timer that starts or stops moves anything, never the time that passes.
+nonisolated struct TimerBoard: Codable, Hashable, Sendable {
+    var slots: [TimerSlot] = []
+    /// How many run that have no slot.
+    var hiddenCount = 0
+    /// When a timer last started or stopped, or a slot was given up.
+    var changedAt = Date.distantPast
+    /// Nothing ran before that change, nor was there still a Stop to be seen.
+    var wasIdle = false
+    /// Takes back that change.
+    var undo: TimerUndo?
+    /// Until then the Undo of another change may still be seen.
+    var undoHeldUntil = Date.distantPast
+    /// Until then the small widget may still suggest a task in the place of Undo.
+    var suggestionHeldUntil = Date.distantPast
+
+    /// From then on the change can no longer be undone, and what was held or stopped can be tapped.
+    var settlesAt: Date {
+        changedAt.addingTimeInterval(TimerSlot.hold)
+    }
+
+    /// Undo that is held is not offered later either: by then it is too late for it.
+    func offeredUndo(isAmongSuggestions: Bool = false) -> TimerUndo? {
+        max(undoHeldUntil, isAmongSuggestions ? suggestionHeldUntil : .distantPast) <= changedAt ? undo : nil
+    }
+
+    /// The slots from the top, and what is below them.
+    func places(at date: Date, isAmongSuggestions: Bool = false) -> [SurfacePlace] {
+        let isSettled = settlesAt <= date
+        let undo = isSettled ? nil : offeredUndo(isAmongSuggestions: isAmongSuggestions)
+        return (0 ..< TimerSlot.count).map { index in
+            guard slots.indices.contains(index) else { return .empty }
+            let slot = slots[index]
+            if slot.stoppedAt == nil {
+                return .running(slot, canStop: (isSettled || slot.isHeld == false) && slot.timer.isFinished(at: date) == false)
+            }
+            return isSettled == false ? .ended(slot) : slot.canResume ? .resume(slot) : .empty
+        } + [undo == nil && hiddenCount == 0 ? .empty : .footer(undo: undo, hiddenCount: hiddenCount)]
+    }
+
+    /// The board once other timers run than those in `old`. `running` begins with the oldest;
     /// `endedAt` has no date for one that was undone.
     func next(
-        after old: Set<UUID>, isSettled: Bool, running: [SystemSurfaceTimerSnapshot], endedAt: [UUID: Date], now: Date
-    ) -> [TimerSlot] {
-        var slots = self
+        after old: Set<UUID>, running: [SystemSurfaceTimerSnapshot], endedAt: [UUID: Date],
+        latest: (undo: TimerUndo, date: Date)?, now: Date, canResume: (UUID) -> Bool
+    ) -> TimerBoard {
+        let isChanged = Set(running.map(\.id)) != old, wasSettled = settlesAt <= now
+        var next = self
         for index in slots.indices {
-            if isSettled { slots[index].isHeld = false }
+            if wasSettled { next.slots[index].isHeld = false }
             if let timer = running.first(where: { $0.id == slots[index].id }) {
-                slots[index].timer = timer
-                slots[index].stoppedAt = nil
+                next.slots[index].timer = timer
+                next.slots[index].stoppedAt = nil
             } else if slots[index].stoppedAt == nil {
-                slots[index].stoppedAt = endedAt[slots[index].id] ?? now
+                next.slots[index].stoppedAt = endedAt[slots[index].id] ?? now
             }
         }
-        guard Set(running.map(\.id)) != old else { return slots }
+        if isChanged { next.assign(running, after: old, endedAt: endedAt, now: now) }
+        for index in next.slots.indices {
+            next.slots[index].canResume = canResume(next.slots[index].timer.taskID)
+        }
+        next.hiddenCount = running.count - next.slots.count { $0.stoppedAt == nil }
+        // One before the change that was undone is not offered: a second tap must not undo it as well.
+        next.undo = latest.flatMap { (isChanged ? $0.date > changedAt : $0.undo.segmentID == undo?.segmentID) ? $0.undo : nil }
+        if let seen = offeredUndo(), seen != next.undo {
+            next.undoHeldUntil = min(now, settlesAt).addingTimeInterval(TimerSlot.hold)
+        }
+        if isChanged {
+            next.wasIdle = wasSettled && old.isEmpty
+            if old.isEmpty { next.suggestionHeldUntil = now.addingTimeInterval(TimerSlot.hold) }
+        }
+        // A slot that is given up gets a suggestion, and one taken back loses it.
+        if isChanged || wasSettled && next.slots.map(\.canResume) != slots.map(\.canResume) { next.changedAt = now }
+        return next
+    }
 
+    private mutating func assign(_ running: [SystemSurfaceTimerSnapshot], after old: Set<UUID>, endedAt: [UUID: Date], now: Date) {
         let hidden = running.filter { timer in slots.contains { $0.id == timer.id } == false }
-        let started = hidden.filter { old.contains($0.id) == false }.suffix(Self.Element.count)
+        let started = hidden.filter { old.contains($0.id) == false }.suffix(TimerSlot.count)
         for timer in started + hidden.filter({ started.contains($0) == false }) {
             let isNew = started.contains(timer)
             if let own = slots.firstIndex(where: { $0.stoppedAt != nil && $0.timer.taskID == timer.taskID }) {
                 slots[own] = TimerSlot(timer: timer, isHeld: slots[own].isHeld)
-            } else if slots.count < Self.Element.count {
+            } else if slots.count < TimerSlot.count {
                 slots.append(TimerSlot(timer: timer))
             } else if let taken = slots.indices
                 // One that was just stopped still says so, unless a new one needs the slot.
@@ -146,7 +220,6 @@ nonisolated extension [TimerSlot] {
                 )
             }
         }
-        return slots
     }
 }
 

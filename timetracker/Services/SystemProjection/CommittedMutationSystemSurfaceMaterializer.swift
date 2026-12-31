@@ -16,6 +16,10 @@ nonisolated enum CommittedMutationLiveActivityProjection:
         display: TrackedTaskDisplay,
         snapshot: WidgetSnapshot
     ) -> Self {
+        var board = snapshot.board
+        if board.slots.count > 1 {
+            for index in board.slots.indices { board.slots[index].timer.path = "" }
+        }
         let timer = LiveActivityTimer(
             segmentID: segment.id,
             taskTitle: SystemSurfaceLimits.title(display.title),
@@ -25,15 +29,7 @@ nonisolated enum CommittedMutationLiveActivityProjection:
             startedAt: segment.startedAt,
             endsAt: endsAt,
             stoppedAt: segment.endedAt,
-            slots: snapshot.slots.map {
-                var slot = $0
-                if snapshot.slots.count > 1 { slot.timer.path = "" }
-                return slot
-            },
-            hiddenCount: snapshot.hiddenCount,
-            settlesAt: snapshot.settlesAt,
-            wasIdle: snapshot.wasIdle,
-            undo: snapshot.undo
+            board: board
         )
         return segment.endedAt == nil ? .active(timer) : .stopped(timer)
     }
@@ -169,46 +165,38 @@ actor CommittedMutationSystemSurfaceMaterializer {
                 )
             }
         let trackableTaskIDs = Set(catalog.trackableTasks.map(\.id))
-        let ranBefore = Set(previous?.activeTimers.map(\.id) ?? [])
-        let isChanged = ranBefore != Set(timers.map(\.id))
-        let slots = (previous?.slots ?? []).next(
-            after: ranBefore,
-            isSettled: previous?.isSettled(at: now) ?? true,
+        let latest = try ledger.latestTimerChange(at: now, within: TimerSlot.hold).flatMap { latest in
+            readableSegments.first { $0.id == latest.change.segmentID }.map { segment in
+                (undo: TimerUndo(
+                    kind: segment.endedAt == nil ? .start : .stop,
+                    segmentID: segment.id,
+                    taskTitle: SystemSurfaceLimits.title(display(of: segment).title)
+                ), date: latest.date)
+            }
+        }
+        let board = (previous?.board ?? TimerBoard()).next(
+            after: Set(previous?.activeTimers.map(\.id) ?? []),
             running: timers,
             endedAt: readableSegments.reduce(into: [:]) { $0[$1.id] = $1.endedAt },
+            latest: latest,
             now: now
-        ).map {
-            var slot = $0
-            slot.canResume = SwiftDataTimeTrackingRepository.canResume(
-                slot.timer.taskID, running: activeTaskIDs, trackable: trackableTaskIDs, recurrence: catalog.recurrence
-            )
-            return slot
-        }
-        let undo: TimerUndo? = try ledger.latestTimerChange(at: now, within: TimerSlot.hold).flatMap { latest in
-            // One before the change that was undone is not offered: a second tap must not undo it as well.
-            guard isChanged ? latest.date > previous?.changedAt ?? .distantPast : latest.change.segmentID == previous?.undo?.segmentID,
-                  let segment = readableSegments.first(where: { $0.id == latest.change.segmentID }) else { return nil }
-            return TimerUndo(
-                kind: segment.endedAt == nil ? .start : .stop,
-                segmentID: segment.id,
-                taskTitle: SystemSurfaceLimits.title(display(of: segment).title)
+        ) {
+            SwiftDataTimeTrackingRepository.canResume(
+                $0, running: activeTaskIDs, trackable: trackableTaskIDs, recurrence: catalog.recurrence
             )
         }
-        let resumable = slots.filter(\.canResume).map(\.timer.taskID)
+        let resumable = board.slots.filter(\.canResume).map(\.timer.taskID)
         let widgetSnapshot = WidgetSnapshot(
             generatedAt: now,
             activeTimers: timers,
-            slots: slots,
-            changedAt: isChanged ? now : previous?.changedAt ?? .distantPast,
-            wasIdle: isChanged ? previous?.activeTimers.isEmpty ?? false : previous?.wasIdle ?? false,
+            board: board,
             recentTasks: widgetSuggestedTasks.prefix(SystemSurfaceLimits.maximumWidgetSuggestionTasks).map {
                 WidgetRecentTaskSnapshot(task: $0, parentPath: tree.taskParentPathByID[$0.id])
             },
             suggestions: suggestions.map { hour in
                 // Those have a slot of their own.
                 .init(from: hour.from, taskIDs: hour.taskIDs.filter { resumable.contains($0) == false })
-            },
-            undo: undo
+            }
         ).keepingPlaces(of: previous)
         let watchSnapshot = WatchStateProjectionService().snapshot(
             widgetSnapshot: widgetSnapshot,
@@ -222,7 +210,7 @@ actor CommittedMutationSystemSurfaceMaterializer {
             processedCommandIDs: processedCommandIDs
         )
         let shownSegment = running.current
-            ?? readableSegments.first { undo?.kind == .stop && $0.id == undo?.segmentID }
+            ?? readableSegments.first { board.undo?.kind == .stop && $0.id == board.undo?.segmentID }
         let liveActivity: CommittedMutationLiveActivityProjection = shownSegment.map { segment in
             .materialize(
                 segment: segment,

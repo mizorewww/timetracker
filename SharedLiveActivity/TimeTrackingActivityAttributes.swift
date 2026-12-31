@@ -13,26 +13,20 @@ nonisolated struct LiveActivityTimer: Codable, Hashable, Sendable {
     var endsAt: Date?
     /// Set when nothing runs any more and it was the last.
     var stoppedAt: Date? = nil
-    var slots: [TimerSlot]? = nil
-    /// How many run that have no slot.
-    var hiddenCount: Int? = nil
-    /// See `WidgetSnapshot`.
-    var settlesAt: Date? = nil
-    var wasIdle: Bool? = nil
-    var undo: TimerUndo? = nil
+    /// Nil in one from before there were slots.
+    var board: TimerBoard? = nil
 
-    /// The system draws it as stale once then, and never again without the app.
-    func isSettled(isStale: Bool) -> Bool {
-        isStale || settlesAt.map { $0 <= Date() } ?? true
+    /// The system draws it as stale once after `redrawsAt`, and never again without the app.
+    func places(isStale: Bool) -> [SurfacePlace] {
+        let board = board ?? TimerBoard()
+        return board.places(at: isStale ? max(Date(), board.settlesAt) : Date())
     }
 
-    /// The system draws it only once more by itself: when a focus ends, unless Undo has to go
-    /// or a Stop to come back before.
+    /// When a focus ends, unless Undo has to go or a Stop to come back before.
     var redrawsAt: Date? {
-        let slots = slots ?? []
-        let mustSettle = undo != nil || slots.contains { $0.isHeld && $0.stoppedAt == nil }
-        let endsAt = slots.filter { $0.stoppedAt == nil }.compactMap(\.timer.endsAt).min()
-        return mustSettle ? settlesAt : endsAt ?? settlesAt
+        let running = board?.slots.filter { $0.stoppedAt == nil } ?? []
+        let mustSettle = board?.offeredUndo() != nil || running.contains(where: \.isHeld)
+        return mustSettle ? board?.settlesAt : running.compactMap(\.timer.endsAt).min() ?? board?.settlesAt
     }
 }
 

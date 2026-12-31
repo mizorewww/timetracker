@@ -917,7 +917,7 @@ final class ProjectPageViewController: PageEditorViewController {
             if shown[keyPath: field] != nextValues[keyPath: field] { values[keyPath: field] = nextValues[keyPath: field] }
         }
         take(\.startDayKey); take(\.dueAt); take(\.remindAt); take(\.recurrence); take(\.estimatedMinutes); take(\.quantityGoal)
-        if shown.activeRecurrence != nil, values.activeRecurrence == nil {
+        if shown.activeRecurrence != nil, nextValues.activeRecurrence == nil {
             // It goes on with the dates of the day it was on.
             (values.dueAt, values.remindAt) = (shown.dueAt, shown.remindAt)
         }

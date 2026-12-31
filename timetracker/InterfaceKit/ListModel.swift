@@ -21,7 +21,7 @@ struct RowAction {
     /// Destructive actions never run on a full swipe.
     var allowsFullSwipe = true
     var tint: UIColor?
-    let handler: () -> Void
+    var handler: () -> Void
 
     var menuElement: UIAction {
         var attributes: UIMenuElement.Attributes = []

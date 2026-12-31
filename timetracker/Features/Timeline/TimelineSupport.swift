@@ -271,7 +271,7 @@ final class TimelinePlanActions {
         return (next, slot(on: next, earliest: eight) ?? eight, false)
     }
 
-    func lineActions(lineID: UUID, onEditTime: (() -> Void)? = nil) -> [RowAction] {
+    func lineActions(lineID: UUID, offersOpenTask: Bool = true, onEditTime: (() -> Void)? = nil) -> [RowAction] {
         guard let line = store.pageLine(id: lineID) else { return [] }
         let isCompleted = store.isPageLineCompleted(line)
         var list: [RowAction] = []
@@ -303,7 +303,7 @@ final class TimelinePlanActions {
         add(isCompleted ? "task.action.reopen" : "timeline.action.markComplete", isCompleted ? "arrow.uturn.backward.circle" : "checkmark.circle") { [self] in
             toggleCompletion(lineID)
         }
-        if offersOpenTask, let taskID = store.pageTaskID(of: line) ?? line.taskID {
+        if offersOpenTask, self.offersOpenTask, let taskID = store.pageTaskID(of: line) ?? line.taskID {
             add("page.menu.openTask", "arrow.up.forward.app") { [self] in store.openTaskDetail(taskID, in: .today) }
         }
         list.append(leaveDayAction(lineID: lineID) { [self] in leaveDay(lineID) })

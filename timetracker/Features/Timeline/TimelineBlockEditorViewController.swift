@@ -215,40 +215,58 @@ final class TimelineBlockEditorViewController: EditorViewController {
             ListSection(id: "identity", rows: identityRows),
             ListSection(id: "schedule", header: AppStrings.localized("timeline.editor.scheduleSection"), rows: timeRows),
         ]
-        // The replan sheet has these itself and goes on to the next one.
-        if let line = editedLine, !isReplanning {
-            let indexed = Array(actions.lineActions(lineID: line.id).enumerated())
-            func button(_ idx: Int, _ action: RowAction) -> ListRow {
-                let leaves = action.group == .leaveDay
-                return .button(id: "action.\(idx)", title: action.title, symbol: action.symbol, isDestructive: action.isDestructive, isEnabled: action.isEnabled && (leaves || canSave)) { [weak self] in
-                    guard let self, !isClosing else { return }
-                    if leaves {
-                        isClosing = true
-                        dismiss(animated: true) { action.handler() }
-                    } else {
-                        view.endEditing(true)
-                        if hasUnsavedChanges, actions.perform(reveals: false, showsToast: false, { try self.planEditedLine(lineID: line.id) }) == .failed { return }
-                        isClosing = true
-                        dismiss(animated: true)
-                        action.handler()
-                    }
-                }
-            }
-            let primary = indexed.filter { $0.element.group != .leaveDay }.map(button)
-            if !primary.isEmpty { sections.append(ListSection(id: "actions", rows: primary)) }
-            for (idx, action) in indexed where action.group == .leaveDay {
-                sections.append(ListSection(id: "leaving.\(idx)", footer: action.isEnabled ? nil : action.disabledReason, rows: [button(idx, action)]))
-            }
-        } else if actions.offersOpenTask, case let .create(_, _, _, taskID?) = mode {
+        if let taskID = openableTaskID {
             sections.append(ListSection(id: "actions", rows: [
                 .button(id: "openTask", title: AppStrings.localized("page.menu.openTask"), symbol: "arrow.up.forward.app") { [weak self, store] in
-                    guard let self, !isClosing else { return }
-                    isClosing = true
-                    dismiss(animated: true) { store.openTaskDetail(taskID, in: .today) }
+                    self?.close(savingPlan: true) { store.openTaskDetail(taskID, in: .today) }
                 },
             ]))
         }
+        updateToolbar()
         return sections
+    }
+
+    /// Not in the replan sheet, which goes on to the next line itself, or on the page of the task.
+    private var openableTaskID: UUID? {
+        guard actions.offersOpenTask, !isReplanning else { return nil }
+        if case let .create(_, _, _, taskID) = mode { return taskID }
+        return editedLine.flatMap { store.pageTaskID(of: $0) ?? $0.taskID }
+    }
+
+    /// What changes the task at once is at the bottom, away from the blocks: a
+    /// second tap on a block, once the sheet is there, reaches none of it.
+    private func updateToolbar() {
+        var direct: [RowAction] = [], leaving: [RowAction] = []
+        if let line = editedLine, !isReplanning {
+            let all = actions.lineActions(lineID: line.id, offersOpenTask: false)
+            (direct, leaving) = (all.filter { $0.group != .leaveDay }, all.filter { $0.group == .leaveDay })
+        }
+        let buttons = direct.map { action in
+            let item = UIBarButtonItem(primaryAction: UIAction(title: action.title) { [weak self] _ in
+                self?.close(savingPlan: action.group != .leaveDay, action.handler)
+            })
+            item.isEnabled = action.isEnabled && canSave
+            item.tintColor = action.isDestructive ? .systemRed : nil
+            return item
+        }
+        let menu = RowAction.menu(leaving.map { action in
+            var action = action
+            action.handler = { [weak self, handler = action.handler] in self?.close(savingPlan: false, handler) }
+            return action
+        }).map { UIBarButtonItem(title: AppStrings.localized("common.more"), image: UIImage(systemName: "ellipsis"), menu: $0) }
+        let items = buttons + [menu].compactMap(\.self)
+        toolbarItems = Array(items.map { [$0] }.joined(separator: [.flexibleSpace()]))
+        navigationController?.isToolbarHidden = items.isEmpty
+    }
+
+    private func close(savingPlan: Bool, _ action: @escaping () -> Void) {
+        guard !isClosing else { return }
+        if savingPlan {
+            view.endEditing(true)
+            if let line = editedLine, hasUnsavedChanges, actions.perform(reveals: false, showsToast: false, { try self.planEditedLine(lineID: line.id) }) == .failed { return }
+        }
+        isClosing = true
+        dismiss(animated: true) { action() }
     }
 
     private func planEditedLine(lineID: UUID) throws -> PlanChange? {

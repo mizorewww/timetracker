@@ -37,14 +37,14 @@ struct RowAction {
 
     /// Timer actions get their own leading inline section so mis-taps never hit
     /// completion or management actions; destructive actions go in their own final section.
-    static func menu(_ actions: [RowAction]) -> UIMenu? {
+    static func menu(_ actions: [RowAction], title: String? = nil) -> UIMenu? {
         guard actions.isEmpty == false else { return nil }
         let groups = [
             actions.filter { !$0.isDestructive && $0.group == .timer },
             actions.filter { !$0.isDestructive && $0.group != .timer },
             actions.filter(\.isDestructive),
         ]
-        return UIMenu(children: groups.filter { !$0.isEmpty }.map { group in
+        return UIMenu(title: title ?? "", children: groups.filter { !$0.isEmpty }.map { group in
             UIMenu(options: .displayInline, children: group.map(\.menuElement))
         })
     }
@@ -88,6 +88,8 @@ struct ListRow {
     var menu: [RowAction] = []
     /// Offers `menu` from an ellipsis as well, headed by this title.
     var menuButtonTitle: String?
+    /// Stands above the actions, where one row looks much like the next.
+    var menuTitle: String?
     /// A pointer cannot swipe, so a row without a menu offers its swipe actions.
     var contextMenu: [RowAction] { menu.isEmpty ? leadingSwipe + trailingSwipe : menu }
 

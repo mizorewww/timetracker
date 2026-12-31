@@ -541,7 +541,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
             accessories.append(.customView(configuration: .init(customView: cell.chevron, placement: .trailing())))
         }
         if let title = row.menuButtonTitle {
-            cell.menuButton.menu = RowAction.menu(row.menu)
+            cell.menuButton.menu = RowAction.menu(row.menu, title: row.menuTitle)
             cell.menuButton.accessibilityLabel = "\(AppStrings.localized("common.more")), \(title)"
             accessories.append(.customView(configuration: .init(
                 customView: cell.menuButton, placement: .trailing(), reservedLayoutWidth: .custom(28)
@@ -953,7 +953,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         let opensOnTouch = canReorder(id) == false && row.contextMenu.contains { $0.group == .timer } == false
         guard row.contextMenu.isEmpty == false, isTouch == false || opensOnTouch else { return nil }
         return UIContextMenuConfiguration(identifier: id as NSString, previewProvider: nil) { [weak self] _ in
-            self?.rows[id].flatMap { RowAction.menu($0.contextMenu) }
+            self?.rows[id].flatMap { RowAction.menu($0.contextMenu, title: $0.menuTitle) }
         }
     }
 

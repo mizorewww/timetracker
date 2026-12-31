@@ -129,14 +129,7 @@ final class SegmentEditorViewController: LedgerEditorViewController {
     }
 
     private func confirmDeletion() {
-        let impact = SegmentDeletionImpact(baseline: draft.baseline)
-        confirm(
-            title: impact.confirmationTitle,
-            message: impact.confirmationMessage,
-            actionTitle: impact.confirmationActionTitle
-        ) { [weak self] in
-            self?.delete()
-        }
+        confirmDeletion(of: draft.baseline, in: context.store) { [weak self] in self?.delete() }
     }
 
     private func delete() {

@@ -37,12 +37,12 @@
 |顺序|做什么|抄谁|状态|
 |---|---|---|---|
 |1|删掉 App 里的 AI|不适用|已完成|
-|2|tt 能读写整个数据库|不适用|未开始|
-|3|今天是一页日记|NotePlan 的日期页，Superlist 的手机输入|未开始|
-|4|项目像 Superlist|Superlist，日期概念看 Things|未开始|
-|5|排时间像 Structured|Structured|未开始|
-|6|低摩擦记录，手表会学|Timery、Timelines|未开始|
-|7|电脑上的 Agent 技能|不适用|未开始|
+|2|tt 能读写整个数据库|不适用|已合并，复审中|
+|3|今天是一页日记|NotePlan 的日期页，Superlist 的手机输入|已合并，复审中|
+|4|项目像 Superlist|Superlist，日期概念看 Things|已合并，复审中|
+|5|排时间像 Structured|Structured|已合并，复审中|
+|6|低摩擦记录，手表会学|Timery、Timelines|已合并，复审中|
+|7|电脑上的 Agent 技能|不适用|已合并，复审中|
 
 ### 1 · 删掉 App 里的 AI
 

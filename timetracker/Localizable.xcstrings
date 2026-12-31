@@ -20652,6 +20652,29 @@
         }
       }
     },
+    "timeline.tray.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Untimed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未定时"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未定時"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
     "timeline.tray.unfinishedFormat": {
       "extractionState": "manual",
       "localizations": {

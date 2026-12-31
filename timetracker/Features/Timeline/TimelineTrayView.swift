@@ -31,6 +31,7 @@ final class TimelineTrayView: UIView,
     var onDragEnd: (() -> Void)?
 
     private let collectionView: UICollectionView
+    private let titleLabel = gutterLabel()
     private let emptyLabel = UILabel()
     private let unfinishedButton = StripButton(type: .system)
     private let inboxButton = StripButton(type: .system)
@@ -44,6 +45,19 @@ final class TimelineTrayView: UIView,
     private var inboxItems: [TimelineTrayChip] = []
     private var unfinishedCount = 0
     private var lastTrayWidth: CGFloat = 0
+    private var gutterWidth: Constraint?
+
+    /// Says what a row above the hours is, where they have their numbers.
+    static func gutterLabel() -> UILabel {
+        let label = UILabel()
+        label.font = Theme.font(.caption1)
+        label.adjustsFontForContentSizeCategory = true
+        label.textColor = .secondaryLabel
+        label.textAlignment = .right
+        label.numberOfLines = 0
+        return label
+    }
+
     private var trayHeight: Constraint?
     private var inboxDropOp: UIDropOperation = .cancel
     private var activeItems: [TimelineTrayChip] { inboxButton.isSelected ? inboxItems : mainItems }
@@ -53,7 +67,7 @@ final class TimelineTrayView: UIView,
         flow.scrollDirection = .horizontal
         flow.estimatedItemSize = UICollectionViewFlowLayout.automaticSize
         flow.minimumLineSpacing = 0
-        flow.sectionInset = UIEdgeInsets(top: 0, left: 8, bottom: 0, right: 4)
+        flow.sectionInset = UIEdgeInsets(top: 0, left: 0, bottom: 0, right: 4)
         collectionView = UICollectionView(frame: .zero, collectionViewLayout: flow)
         super.init(frame: frame)
         backgroundColor = .systemBackground
@@ -95,10 +109,12 @@ final class TimelineTrayView: UIView,
         }
         let divider = UIView()
         divider.backgroundColor = .separator
-        let row = UIStackView(arrangedSubviews: [collectionView, divider, unfinishedButton, inboxButton])
+        let row = UIStackView(arrangedSubviews: [titleLabel, collectionView, divider, unfinishedButton, inboxButton])
         row.alignment = .center
         row.spacing = 16
+        row.setCustomSpacing(0, after: titleLabel)
         row.setCustomSpacing(0, after: collectionView)
+        titleLabel.snp.makeConstraints { gutterWidth = $0.width.equalTo(0).constraint }
         row.setCustomSpacing(8, after: divider)
         addSubview(row)
         collectionView.snp.makeConstraints { trayHeight = $0.height.equalTo(0).constraint }
@@ -130,7 +146,8 @@ final class TimelineTrayView: UIView,
     @available(*, unavailable)
     required init?(coder _: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    func configure(main: [TimelineTrayChip], inbox: [TimelineTrayChip], unfinishedCount: Int) {
+    func configure(main: [TimelineTrayChip], inbox: [TimelineTrayChip], unfinishedCount: Int, gutterWidth: CGFloat) {
+        self.gutterWidth?.update(offset: gutterWidth - 6)
         guard main != mainItems || inbox != inboxItems || unfinishedCount != self.unfinishedCount else { return }
         (mainItems, inboxItems, self.unfinishedCount) = (main, inbox, unfinishedCount)
         refreshView()
@@ -153,6 +170,7 @@ final class TimelineTrayView: UIView,
             unfinishedButton.accessibilityLabel = title
         }
         updateInboxButton()
+        titleLabel.text = inboxButton.isSelected ? AppStrings.inbox : AppStrings.localized("timeline.tray.title")
         emptyLabel.font = Theme.font(.footnote, compatibleWith: traitCollection)
         emptyLabel.text = AppStrings.localized(inboxButton.isSelected ? "timeline.tray.inbox.empty" : "timeline.tray.empty")
         emptyLabel.isHidden = !activeItems.isEmpty
@@ -329,20 +347,24 @@ final class TimelineTrayView: UIView,
 final class TimelineAllDayView: UIView {
     var onSelect: (() -> Void)?
     private var shown: (titles: [String], gutterWidth: CGFloat) = ([], 0)
-    private let label = UILabel()
+    private let label = TimelineTrayView.gutterLabel()
+    private let scrollView = UIScrollView()
     private let events = UIStackView()
+    /// Three rows, and half of the next to show that there are more.
+    private static let maximumHeight = 3.5 * Theme.minimumTarget
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         isHidden = true
         maximumContentSizeCategory = IconView.maximumContentSizeCategory
         label.text = AppStrings.localized("timeline.allDay")
-        label.font = Theme.font(.caption1)
-        label.adjustsFontForContentSizeCategory = true
-        label.textColor = .secondaryLabel
-        label.textAlignment = .right
         events.axis = .vertical
-        for view in [label, events] { addSubview(view) }
+        for view in [label, scrollView] { addSubview(view) }
+        scrollView.addSubview(events)
+        events.snp.makeConstraints {
+            $0.edges.width.equalToSuperview()
+            $0.height.equalTo(scrollView.frameLayoutGuide).priority(.high)
+        }
     }
 
     @available(*, unavailable)
@@ -374,8 +396,9 @@ final class TimelineAllDayView: UIView {
             $0.width.equalTo(gutterWidth - 6)
             $0.centerY.equalToSuperview()
         }
-        events.snp.remakeConstraints {
+        scrollView.snp.remakeConstraints {
             $0.verticalEdges.equalToSuperview()
+            $0.height.lessThanOrEqualTo(Self.maximumHeight)
             $0.leading.equalToSuperview().offset(gutterWidth)
             $0.trailing.equalToSuperview().inset(8)
         }

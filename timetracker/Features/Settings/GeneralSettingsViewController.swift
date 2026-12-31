@@ -5,6 +5,15 @@ import UIKit
 final class GeneralSettingsViewController: SettingsPageViewController {
     /// Names being typed; they are saved when editing ends.
     private var titleDrafts: [UUID: String] = [:]
+    /// Goes to the countdown events once it is open.
+    var showsCountdowns = false
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        guard showsCountdowns, let first = store.countdownEvents.first else { return }
+        showsCountdowns = false
+        scrollToSection(first.id.uuidString)
+    }
 
     override func makeSections() -> [ListSection] {
         var sections: [ListSection] = []

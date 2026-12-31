@@ -62,8 +62,8 @@ enum SheetFactory {
                 },
                 onSelect: { if isOpen(), picked.onSelect(.parent($0)) { close() } }
             ))
-        case let .settings(category):
-            settingsSheet(category, context: context)
+        case let .settings(category, showsCountdowns):
+            settingsSheet(category, showsCountdowns: showsCountdowns, context: context)
         case let .manualTime(draft):
             sheet(ManualTimeViewController(context: context, draft: draft))
         case let .segmentEditor(draft):
@@ -102,6 +102,7 @@ enum SheetFactory {
     /// router; the sheet owns the presenter that follows it.
     private static func settingsSheet(
         _ category: SettingsCategory?,
+        showsCountdowns: Bool,
         context: SceneContext
     ) -> SheetNavigationController {
         let context = SceneContext(
@@ -112,7 +113,11 @@ enum SheetFactory {
         )
         let settings = SettingsViewController(context: context)
         let sheet = sheet(settings)
-        if let category { sheet.pushViewController(settings.page(for: category), animated: false) }
+        if let category {
+            let page = settings.page(for: category)
+            (page as? GeneralSettingsViewController)?.showsCountdowns = showsCountdowns
+            sheet.pushViewController(page, animated: false)
+        }
         let presenter = ScenePresenter(context: context, host: sheet, showsFeedback: false)
         presenter.start()
         sheet.nestedPresenter = presenter

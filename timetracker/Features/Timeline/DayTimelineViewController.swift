@@ -126,7 +126,7 @@ final class DayTimelineViewController: UIViewController,
                 planActions.unschedule(id)
             }
         }
-        allDayView.onSelect = { [weak self] in self?.context.presentationRouter.present(.settings(.general)) }
+        allDayView.onSelect = { [weak self] in self?.context.presentationRouter.present(.settings(.general, showsCountdowns: true)) }
         columnHeaderView.maximumContentSizeCategory = IconView.maximumContentSizeCategory
         for (label, key) in zip(columnLabels, ["timeline.column.plan", "timeline.column.actual"]) {
             label.font = Theme.font(.caption1, weight: .semibold)
@@ -398,7 +398,7 @@ final class DayTimelineViewController: UIViewController,
                 && !store.isSkipped($0) && seen.insert($0.id).inserted
         }
 
-        configureTray(tasks: store.openTasksToPlan(on: dayInterval, now: now), unscheduled: unscheduled)
+        configureTray(tasks: store.openTasksToPlan(on: dayInterval, now: now), unscheduled: unscheduled, gutterWidth: gutterW)
         allDayView.configure(titles: store.countdownEvents(on: day, calendar: cal).map(\.title), gutterWidth: gutterW)
         layoutColumnHeader(metrics: metrics, showsToggle: showsToggle, width: width, traits: traits)
         layout.hourTickHeight = max(24, ceil(tickFont.lineHeight) + 4)
@@ -440,7 +440,7 @@ final class DayTimelineViewController: UIViewController,
         }
     }
 
-    private func configureTray(tasks: [TaskNode], unscheduled: [PageLine]) {
+    private func configureTray(tasks: [TaskNode], unscheduled: [PageLine], gutterWidth: CGFloat) {
         let toPlan = AppStrings.localized("timeline.replan.unscheduled")
         let taskChips = tasks.map { task in
             let v = TaskVisualPresentation(iconName: task.iconName, colorHex: task.colorHex)
@@ -456,7 +456,7 @@ final class DayTimelineViewController: UIViewController,
         let inboxChips = store.openInboxItems.map {
             TimelineTrayChip(id: "timeline.tray.inbox.\($0.id.uuidString)", symbolName: "tray", title: $0.title, tint: .tintColor, accessibilityLabel: $0.title, payload: TimelineDragPayload(source: .inboxItem(itemID: $0.id)))
         }
-        trayView.configure(main: taskChips + unscheduledChips, inbox: inboxChips, unfinishedCount: unfinishedLines.count)
+        trayView.configure(main: taskChips + unscheduledChips, inbox: inboxChips, unfinishedCount: unfinishedLines.count, gutterWidth: gutterWidth)
     }
 
     private func handleTrayTap(_ chip: TimelineTrayChip) {

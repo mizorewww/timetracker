@@ -19,7 +19,7 @@ struct AppPresentation: Identifiable {
         case taskLocationPicker(TaskLocationPickerPresentation)
         case quickStartEditor(selectedIDs: [UUID])
         /// Opens at a category, or at the list of them.
-        case settings(SettingsCategory?)
+        case settings(SettingsCategory?, showsCountdowns: Bool = false)
     }
 
     let id: UUID

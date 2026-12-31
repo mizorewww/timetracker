@@ -95,6 +95,8 @@ final class TaskDateAttributePickerViewController: TaskAttributeSheetViewControl
     private let calendarView = UICalendarView()
     private let timeRow = TitledControlView(control: DateField(mode: .time))
     private let timeSwitch = UISwitch()
+    /// Keeps its place, so that the sheet does not move under the finger.
+    private let pastLabel = UILabel()
 
     /// Nothing is chosen until a day is tapped, so that choosing today shows.
     private var selectedDay: DateComponents?
@@ -171,6 +173,16 @@ final class TaskDateAttributePickerViewController: TaskAttributeSheetViewControl
             timeRow.control.alpha = isTimeEnabled ? 1 : 0
             stack.addArrangedSubview(timeRow)
         }
+        if time == .required {
+            pastLabel.text = AppStrings.localized("task.attr.remind.past")
+            pastLabel.font = .preferredFont(forTextStyle: .subheadline)
+            pastLabel.textColor = Theme.conflict
+            pastLabel.textAlignment = .right
+            pastLabel.adjustsFontForContentSizeCategory = true
+            pastLabel.numberOfLines = 0
+            stack.addArrangedSubview(pastLabel)
+            showPast()
+        }
 
         scrollAttributeContent(stack)
 
@@ -198,26 +210,37 @@ final class TaskDateAttributePickerViewController: TaskAttributeSheetViewControl
             self?.selectedTimeDate = $0
             self?.isChanged = true
             self?.showTime()
+            self?.showPast()
         }
+    }
+
+    private func showPast() {
+        let isPast = result.map { $0 <= Date() } ?? false
+        pastLabel.alpha = isPast ? 1 : 0
+        pastLabel.accessibilityElementsHidden = isPast == false
     }
 
     private func choose(_ day: DateComponents) {
         selectedDay = day
         isChanged = true
         navigationItem.rightBarButtonItem?.isEnabled = true
+        showPast()
     }
 
-    override func save() {
+    private var result: Date? {
         let calendar = Calendar.current
-        guard let day = selectedDay.flatMap(calendar.date(from:)) else { return }
+        guard let day = selectedDay.flatMap(calendar.date(from:)) else { return nil }
         let parts = calendar.dateComponents([.hour, .minute], from: selectedTimeDate)
-        let result = switch time {
+        return switch time {
         case .none: calendar.startOfDay(for: day)
         case .optional where isTimeEnabled == false: TaskAttributeFormatter.dateOnlyDueDate(for: day, calendar: calendar)
         case .optional, .required:
             calendar.date(bySettingHour: parts.hour ?? 18, minute: parts.minute ?? 0, second: 0, of: day) ?? day
         }
-        onSelect(result)
+    }
+
+    override func save() {
+        if let result { onSelect(result) }
     }
 }
 

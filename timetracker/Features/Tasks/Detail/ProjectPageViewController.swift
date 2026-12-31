@@ -1054,7 +1054,7 @@ final class ProjectPageViewController: PageEditorViewController {
             return change("task.attr.due", next.dueAt.map { TaskAttributeFormatter.dueText(date: $0) }, isDate: true)
         }
         if previous.remindAt != next.remindAt {
-            return change("task.attr.remind", next.remindAt.map { TaskAttributeFormatter.remindText(date: $0) }, isDate: true)
+            return change("task.attr.remind", next.remindAt.map { TaskAttributeFormatter.reminderText(date: $0) }, isDate: true)
         }
         if previous.recurrence != next.recurrence {
             return change("task.attr.repeat", TaskAttributeFormatter.recurrenceText(draft: next.recurrence))

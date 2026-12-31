@@ -38,7 +38,6 @@ final class TaskAttributeChipsView: UIView {
     private let estimateButton = UIButton(configuration: .tinted())
     private let quantityButton = UIButton(configuration: .tinted())
     private let conflictLabel = warningLabel("task.attr.start.afterDue")
-    private let missedLabel = warningLabel("task.attr.remind.past")
     /// Below the chips, where a warning needs no scrolling.
     private let warnings = UIStackView()
 
@@ -107,7 +106,7 @@ final class TaskAttributeChipsView: UIView {
         warnings.spacing = 6
         warnings.isLayoutMarginsRelativeArrangement = true
         warnings.insetsLayoutMarginsFromSafeArea = false
-        for view in [conflictLabel, missedLabel, silencedButton] { warnings.addArrangedSubview(view) }
+        for view in [conflictLabel, silencedButton] { warnings.addArrangedSubview(view) }
         updateInsets()
         // Also the answer to the system's question brings the app back here.
         NotificationCenter.default.addObserver(
@@ -286,12 +285,14 @@ final class TaskAttributeChipsView: UIView {
             isOverdue: isOverdue
         )
 
-        let remindText = values.remindAt.map { TaskAttributeFormatter.remindText(date: $0, now: now) }
+        let isMissed = values.remindAt.map { $0 <= now } ?? false
+        let remindText = values.remindAt.map { TaskAttributeFormatter.reminderText(date: $0, now: now) }
         Self.styleChip(
             remindButton,
             symbol: "bell",
             shortName: AppStrings.localized("task.attr.remind"),
-            valueText: remindText
+            valueText: remindText,
+            isOverdue: isMissed
         )
 
         Self.styleChip(
@@ -304,14 +305,13 @@ final class TaskAttributeChipsView: UIView {
         silencedButton.configuration?.baseForegroundColor = Theme.conflict
         silencedButton.configuration?.baseBackgroundColor = .systemOrange
         silencedButton.accessibilityValue = nil
-        let isMissed = values.remindAt.map { $0 <= now } ?? false
         let startsAfterDue = if let start = values.startDayKey, let dueAt = values.dueAt {
             start > TaskRecurrenceDayKey.value(for: dueAt, timeZone: .autoupdatingCurrent)
         } else {
             false
         }
         let shown = [
-            (conflictLabel, startsAfterDue), (missedLabel, isMissed),
+            (conflictLabel, startsAfterDue),
             (silencedButton, values.remindAt != nil && isMissed == false && areNotificationsDenied),
         ]
         if shown.contains(where: { $0.isHidden == $1 }) {

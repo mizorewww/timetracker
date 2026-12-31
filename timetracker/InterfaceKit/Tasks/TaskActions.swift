@@ -219,8 +219,9 @@ struct TaskActions {
         guard unique.isEmpty == false else { return }
         let topLevelIDs = topLevelTasks(from: unique, in: context.store).map(\.id)
         let impact = context.store.taskDeletionImpact(for: unique.map(\.id))
-        let message = switch (impact.subtaskCount, impact.hasTimeRecords) {
-        case (0, false): AppStrings.localized("tasks.delete.confirm.undoableOnly")
+        // Undo is enough for what takes nothing else along.
+        let message: String? = switch (impact.subtaskCount, impact.hasTimeRecords) {
+        case (0, false): nil
         case (0, true): AppStrings.localized("tasks.delete.confirm.recordsKept")
         case let (subtasks, hasRecords):
             String.localizedStringWithFormat(AppStrings.localized(
@@ -245,11 +246,7 @@ struct TaskActions {
         } else {
             String.localizedStringWithFormat(AppStrings.localized("undo.task.deleteCountFormat"), unique.count)
         }
-        presenter.confirm(
-            title: title,
-            message: message,
-            actionTitle: AppStrings.delete
-        ) {
+        let delete = {
             context.presentationRouter.saveOpenTaskDetail()
             let deletedAt: Date? = context.feedbackRouter.perform {
                 try context.store.deleteTasks(taskIDs: topLevelIDs)
@@ -261,6 +258,8 @@ struct TaskActions {
                 return true
             }
         }
+        guard let message else { return delete() }
+        presenter.confirm(title: title, message: message, actionTitle: AppStrings.delete, action: delete)
     }
 
     @MainActor

@@ -18522,19 +18522,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Time records will be kept. You can undo this."
+            "value": "Time records will be kept."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "时间记录会保留。删除后可以撤销。"
+            "value": "时间记录会保留。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "時間記錄會保留。刪除後可以復原。"
+            "value": "時間記錄會保留。"
           }
         }
       }
@@ -18545,19 +18545,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This also deletes %d subtasks. Time records will be kept. You can undo this."
+            "value": "This also deletes %d subtasks. Time records will be kept."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%d 个子任务会一起删除，时间记录会保留。删除后可以撤销。"
+            "value": "%d 个子任务会一起删除，时间记录会保留。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "%d 個子任務會一起刪除，時間記錄會保留。刪除後可以復原。"
+            "value": "%d 個子任務會一起刪除，時間記錄會保留。"
           }
         }
       }
@@ -18568,42 +18568,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This also deletes %d subtasks. You can undo this."
+            "value": "This also deletes %d subtasks."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%d 个子任务会一起删除。删除后可以撤销。"
+            "value": "%d 个子任务会一起删除。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "%d 個子任務會一起刪除。刪除後可以復原。"
-          }
-        }
-      }
-    },
-    "tasks.delete.confirm.undoableOnly": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You can undo this after deleting."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "删除后可以撤销。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "刪除後可以復原。"
+            "value": "%d 個子任務會一起刪除。"
           }
         }
       }

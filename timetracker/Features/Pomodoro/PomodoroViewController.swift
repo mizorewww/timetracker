@@ -212,10 +212,11 @@ final class PomodoroViewController: ListViewController {
                     store.task(for: run.taskID).flatMap(store.parentPath(for:)).map { .caption($0) },
                     .caption([
                         store.pomodoroStateLabel(for: run),
-                        String(format: AppStrings.localized("pomodoro.recordedFormat"), DurationFormatter.compact(recorded)), rounds,
+                        String(format: AppStrings.localized("pomodoro.recordedFormat"), DurationFormatter.compact(recorded)),
                     ].joined(separator: " · ")),
+                    run.endedAt.map { .caption(TimeDisplayFormatter.monthDayHourMinute($0)) },
                 ].compactMap(\.self),
-                value: run.endedAt.map { TimeDisplayFormatter.monthDayHourMinute($0) }
+                value: rounds
             ))
         }
         return ListSection(

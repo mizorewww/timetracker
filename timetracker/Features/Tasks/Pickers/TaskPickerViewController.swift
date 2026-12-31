@@ -521,7 +521,9 @@ final class TaskPickerViewController: SearchableListViewController {
         if isCompactSuggestion == false {
             content.trailingCaption = subtaskProgress?.label
             content.checklist = store.checklistProgress(for: task)
-            if store.isTaskRecurrenceTemplate(task) || store.isGeneratedRecurrenceTask(taskID: taskID) {
+            if store.task(for: chosenID).map(store.isSkipped) == true {
+                content.note = .init(symbol: "forward.end", text: AppStrings.localized("project.occurrences.status.skipped"))
+            } else if store.isTaskRecurrenceTemplate(task) || store.isGeneratedRecurrenceTask(taskID: taskID) {
                 content.note = .init(symbol: "repeat", text: AppStrings.localized("task.recurrence.row.generated"))
             } else if task.isCompleted {
                 content.note = .init(

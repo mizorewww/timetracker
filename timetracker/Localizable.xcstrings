@@ -11076,13 +11076,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "取消跳过"
+            "value": "恢复这次"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "取消跳過"
+            "value": "恢復這次"
           }
         }
       }
@@ -11352,13 +11352,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已取消跳过"
+            "value": "已恢复这次"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已取消跳過"
+            "value": "已恢復這次"
           }
         }
       }
@@ -23417,13 +23417,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "取消跳过“%@”"
+            "value": "恢复跳过的“%@”"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "取消跳過「%@」"
+            "value": "恢復跳過的「%@」"
           }
         }
       }

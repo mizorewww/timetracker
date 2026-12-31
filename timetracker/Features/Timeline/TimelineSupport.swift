@@ -186,13 +186,27 @@ final class TimelinePlanActions {
     }
 
     @discardableResult
-    func perform(reveals: Bool = true, showsToast: Bool = true, onUndone: (() -> Void)? = nil, _ command: () throws -> PlanChange?) -> Outcome {
-        perform(reveals: reveals, showsToast: showsToast, onUndone: onUndone) { try command().map(CreatePlanOutcome.created) }
+    func perform(
+        reveals: Bool = true, showsToast: Bool = true, onUndone: (() -> Void)? = nil, retry: (() -> Void)? = nil, _ command: @escaping () throws -> PlanChange?
+    ) -> Outcome {
+        perform(reveals: reveals, showsToast: showsToast, onUndone: onUndone, retry: retry) { try command().map(CreatePlanOutcome.created) }
     }
 
+    /// `retry` runs once a skipped day was taken back for it, instead of the same again.
     @discardableResult
-    func perform(reveals: Bool = true, showsToast: Bool = true, onUndone: (() -> Void)? = nil, _ command: () throws -> CreatePlanOutcome?) -> Outcome {
-        guard let result = context.feedbackRouter.perform(command) else { return .failed }
+    func perform(
+        reveals: Bool = true, showsToast: Bool = true, onUndone: (() -> Void)? = nil, retry: (() -> Void)? = nil, _ command: @escaping () throws -> CreatePlanOutcome?
+    ) -> Outcome {
+        let result: CreatePlanOutcome?
+        do {
+            result = try command()
+        } catch let day as SkippedDayError {
+            context.offerUnskip(day.skip, then: retry ?? { [self] in perform(reveals: reveals, showsToast: showsToast, onUndone: onUndone, command) })
+            return .failed
+        } catch {
+            context.feedbackRouter.present(error)
+            return .failed
+        }
         switch result {
         case let .created(change)?:
             let copy = Self.copy(for: change)

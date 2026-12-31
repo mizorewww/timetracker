@@ -268,7 +268,8 @@ final class TimelineBlockEditorViewController: EditorViewController {
         if savingPlan {
             view.endEditing(true)
             if let line = editedLine, hasUnsavedChanges {
-                let outcome = actions.perform(reveals: false, showsToast: false) { try self.planEditedLine(lineID: line.id) }
+                let retry = { [weak self] in self?.close(savingPlan: true, action) ?? () }
+                let outcome = actions.perform(reveals: false, showsToast: false, retry: retry) { try self.planEditedLine(lineID: line.id) }
                 if outcome == .failed { return }
                 if outcome == .changed { saved = actions.context.undoManager?.topMessage }
             }
@@ -316,7 +317,7 @@ final class TimelineBlockEditorViewController: EditorViewController {
         let dayKey = TaskRecurrenceDayKey.value(for: draft.day, timeZone: Calendar.current.timeZone)
         let (start, minutes, trimmed) = (resolvedStart, max(1, draft.durationMinutes), trimmedTitle)
 
-        let outcome = actions.perform(reveals: !isReplanning, showsToast: !isReplanning, onUndone: onUndone) { () throws -> CreatePlanOutcome? in
+        let outcome = actions.perform(reveals: !isReplanning, showsToast: !isReplanning, onUndone: onUndone, retry: { [weak self] in self?.save() }) { () throws -> CreatePlanOutcome? in
             switch self.mode {
             case .create:
                 let existing = self.draft.selectedTaskID.flatMap(self.store.task(for:))

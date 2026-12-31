@@ -509,9 +509,13 @@ final class TaskPickerViewController: SearchableListViewController {
             accessibilityHint = isLimitReached
                 ? mode.limitReachedHint
                 : (isEnabled ? mode.selectionContext?.selectionHint : unavailableReason)
-            let select = { [choose = (addsToChecklist ? onChecklist : nil) ?? onSelect] in
+            let select = { [context, choose = (addsToChecklist ? onChecklist : nil) ?? onSelect] in
                 UISelectionFeedbackGenerator().selectionChanged()
-                choose(chosenID)
+                if let skip = mode.plannedSkip(of: chosenID, in: context.store) {
+                    context.offerUnskip(skip) { choose(chosenID) }
+                } else {
+                    choose(chosenID)
+                }
             }
             onTimer = select
             onRowSelect = select

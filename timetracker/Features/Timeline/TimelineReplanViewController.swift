@@ -150,8 +150,9 @@ final class TimelineReplanViewController: ListViewController {
         ]
     }
 
-    private func resolve(_ command: (TimeTrackerStore) throws -> PlanChange?) {
-        if actions.perform(reveals: false, showsToast: false, onUndone: backToCurrentItem(), { try command(store) }) == .changed {
+    private func resolve(_ command: @escaping (TimeTrackerStore) throws -> PlanChange?) {
+        let retry = { [weak self] in self?.resolve(command) ?? () }
+        if actions.perform(reveals: false, showsToast: false, onUndone: backToCurrentItem(), retry: retry, { [store] in try command(store) }) == .changed {
             showOutcome()
         }
     }

@@ -315,14 +315,14 @@ extension SceneContext {
         return true
     }
 
-    /// What a tap on the circle of a skipped day leads to.
-    func offerUnskip(_ skip: TaskOccurrenceSkip) {
+    /// What a tap on the circle of a skipped day leads to, and planning on it, which goes on with `then`.
+    func offerUnskip(_ skip: TaskOccurrenceSkip, then: @escaping () -> Void = {}) {
         let day = TaskRecurrenceDayKey.date(from: skip.dayKey, timeZone: .autoupdatingCurrent).map {
             TaskAttributeFormatter.shortDayLabel(for: $0, namesWeekdays: false)
         }
         feedbackRouter.present(AppSceneFeedback(
             title: String(format: AppStrings.localized("task.recurrence.skipped.dayFormat"), day ?? skip.dayKey), message: nil,
-            confirmation: (skip.actionTitle, { setSkipped(skip) }), isDestructive: false
+            confirmation: (skip.actionTitle, { if setSkipped(skip) { then() } }), isDestructive: false
         ))
     }
 

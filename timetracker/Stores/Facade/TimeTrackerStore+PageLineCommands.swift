@@ -60,7 +60,14 @@ extension TimeTrackerStore {
         return obstacle
     }
 
-    /// Whether the task is still to be done on that day. A skipped or future day can be on a page, which says so.
+    /// The skipped day that the task has there. Nothing is planned on it, and nothing planned is shown, before it is taken back.
+    func skip(of taskID: UUID, on dayKey: String) -> TaskOccurrenceSkip? {
+        let recurrence = taskDomainStore.recurrence
+        guard case let .refused(id, .skippedDay) = recurrence.day(of: taskID, on: dayKey) else { return nil }
+        return TaskOccurrenceSkip(taskID: id, dayKey: recurrence.occurrence(ofTask: id)?.occurrenceDayKey ?? dayKey, isSkipped: true)
+    }
+
+    /// Whether the task is still to be done on that day, once a skipped one is taken back.
     func canPlan(_ taskID: UUID, on dayKey: String) -> Bool {
         switch taskDomainStore.recurrence.day(of: taskID, on: dayKey) {
         case let .task(id): task(for: id)?.isCompleted == false

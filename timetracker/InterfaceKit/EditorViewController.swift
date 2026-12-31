@@ -68,6 +68,8 @@ class EditorViewController: ListViewController, UIAdaptivePresentationController
     // MARK: - Closing
 
     private func cancel() {
+        // A name that was deleted altogether comes back as the typing ends, and is no change then.
+        view.endEditing(true)
         dismissEditor(hasUnsavedChanges: hasUnsavedChanges)
     }
 

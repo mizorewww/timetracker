@@ -146,9 +146,21 @@ final class HomeSupplementarySectionsBuilder {
                 identifier: "home.records.disclosure",
                 onToggle: onToggle
             ),
+            footer: isExpanded ? remark(onSumOf: snapshot) : nil,
             rows: rows,
             backgroundColor: backgroundColor
         )
+    }
+
+    /// Why the time of the day is not what its records add up to.
+    private func remark(onSumOf snapshot: TodaySnapshot) -> String? {
+        let total = snapshot.metrics
+        let minutes = snapshot.rows.reduce(0) { $0 + Int($1.interval.duration) / 60 }, overlap = total.overlapSeconds / 60
+        return [
+            overlap > 0
+                ? String(format: AppStrings.localized("today.records.overlapFormat"), DurationFormatter.compact(total.overlapSeconds)) : nil,
+            minutes - overlap != total.wallSeconds / 60 ? AppStrings.localized("today.records.rounding") : nil,
+        ].compactMap(\.self).joined().nilIfEmpty
     }
 
     /// On the page of another day only the dates: how far away they are would be read from today or from that day.

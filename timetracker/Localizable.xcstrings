@@ -22048,6 +22048,52 @@
         }
       }
     },
+    "today.records.overlapFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ timed at the same time counts once. "
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同时计时的 %@只算一次。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同時計時的 %@只算一次。"
+          }
+        }
+      }
+    },
+    "today.records.rounding": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Each time is shown in whole minutes, so the sum may differ a little."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "各段都按整分钟显示，相加会差一两分钟。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "各段都按整分鐘顯示，相加會差一兩分鐘。"
+          }
+        }
+      }
+    },
     "today.records.title": {
       "extractionState": "manual",
       "localizations": {

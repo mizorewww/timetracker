@@ -202,6 +202,17 @@ extension PomodoroRun {
         deletedAt == nil && endedAt == nil && state != .completed && state != .cancelled
     }
 
+    /// `startedAt` is that of the last focus.
+    var firstStart: Date { min(createdAt, startedAt ?? createdAt) }
+
+    /// Whether `record` is a focus of this finished run. The run keeps no link to
+    /// its records: they are those of its task from while it went on.
+    func isRecorded(in record: TimeSegment) -> Bool {
+        guard record.taskID == taskID, let endedAt else { return false }
+        return record.sessionID == sessionID
+            || (record.source == .pomodoro && record.startedAt < endedAt && record.endedAt ?? .distantFuture > firstStart)
+    }
+
     /// The current phase deadline is derived from persisted phase state instead
     /// of a view-owned timer. `startedAt` intentionally means the start of the
     /// active focus or break phase.

@@ -10259,6 +10259,29 @@
         }
       }
     },
+    "pomodoro.recordedFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ recorded"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "记了 %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記了 %@"
+          }
+        }
+      }
+    },
     "pomodoro.remaining.accessibility": {
       "extractionState": "manual",
       "localizations": {
@@ -10541,19 +10564,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cancelled"
+            "value": "Stopped"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已取消"
+            "value": "已停止"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已取消"
+            "value": "已停止"
           }
         }
       }

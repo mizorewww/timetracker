@@ -160,7 +160,7 @@ extension TimeTrackerStore {
 
     /// Whether the line is of a skipped day, on which nothing of it was done.
     func isSkipped(_ line: PageLine) -> Bool {
-        workTask(of: line).map(isSkipped) == true && isPageLineCompleted(line) == false
+        line.taskID.flatMap { skip(of: $0, on: line.dayKey) } != nil && isPageLineCompleted(line) == false
     }
 
     /// For a day of a task that repeats, or its latest one. A day that is done is not skipped.

@@ -408,9 +408,7 @@ final class PageLineView: UIView {
 extension PageLineView: UIGestureRecognizerDelegate {
     func gestureRecognizer(_: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         // The text itself takes a touch only while it is edited, or on a link, and the buttons take theirs.
-        guard let hit = touch.view, hit is UIControl == false,
-              [textView, attributeChipsView, fieldChips].allSatisfy({ hit.isDescendant(of: $0) == false }) else { return false }
-        // What is said below the title of the card is no part of it.
-        return isNext == false || touch.location(in: textView).y < textView.bounds.maxY
+        guard let hit = touch.view, hit is UIControl == false else { return false }
+        return [textView, attributeChipsView, fieldChips].allSatisfy { hit.isDescendant(of: $0) == false }
     }
 }

@@ -1019,7 +1019,7 @@ private final class RowCell: UICollectionViewListCell {
 
 /// Leaves the touches around a tab bar and the bar above it to them. A tap that just
 /// misses those would open the row below, or start a line there.
-final class ListCollectionView: UICollectionView {
+class ListCollectionView: UICollectionView {
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
         guard super.point(inside: point, with: event) else { return false }
         // What a page adds to the safe area for a button of its own is not theirs.

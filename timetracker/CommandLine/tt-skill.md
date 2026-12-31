@@ -44,9 +44,9 @@ db.taskQuantityEntries.push({taskID:task("Reading").id,amount:25,recordedAt:"202
 - **Dates**: `Date`, ISO+offset, or local (`2026-12-28T09:30`). Only `dueAt` (`23:59`) and `history` (`to` inclusive) take `YYYY-MM-DD` alone.
 - **Timers**: `start` stops others; `{alongside:true}` runs both (counts twice).
 - **Repeating tasks**: `daily` is every day; `=true` makes any rule so, with today's task. Else edit the rule. `start` (unless a day runs), `completed`, `goal`, pins mean the latest day's task; day lines, `addHistory`, `h.taskID`, quantities that day's. Past days of the rule or a line get one, others refuse. A day is done or skipped. `weekdayMask` (`weekly`): `["mon","wed"]`; `[]`: `startDayKey`'s weekday. New rules start today. Deletion disables; today's task merges back. Completed/archived tasks take past time, not timers.
-- **Sessions** hold records and one note. `h.taskID` moves one record to a new session with the same note, its own from then on. `start` within 60 s of a stop continues that record.
+- **Sessions** hold records and one note. `h.taskID` moves one record to a new session with a note copy. `start` <60 s after a stop continues that record, also another day's.
 - **Colors**: a new task gets one, a subtask its parent's; moving keeps it.
-- **Quantities**: `amount` adds to `goal.current`. Deleting it deletes them. A repeating task's `goal`: its latest and later days.
+- **Quantities**: `amount` adds to `goal.current`. Deleting the goal deletes them. A repeating task's `goal`: its latest and later days.
 - **Completion**: `done` on a line with a step (`text`), or with another open line from that day on, keeps the task open. `completed=true` ticks every line. `completed=false`, or `done=false` on any line, reopens the task; lines ticked themselves stay done.
 - **`startsAt`**: `task` lines only, on their day; `minutes` defaults to the task's estimate, else 30.
 

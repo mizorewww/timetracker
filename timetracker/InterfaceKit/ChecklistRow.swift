@@ -155,11 +155,12 @@ final class ChecklistRowView: UIStackView, UIGestureRecognizerDelegate {
             make.height.greaterThanOrEqualTo(Theme.minimumTarget)
         }
         titleTap.delegate = self
-        titleContainer.addGestureRecognizer(titleTap)
+        addGestureRecognizer(titleTap)
         trailing.alignment = .top
         for view in [completionButton, titleContainer, trailing] { addArrangedSubview(view) }
         titleView.onChange = { [weak self] in
-            self?.content?.onType?($0)
+            // What an input method still composes is no title yet.
+            if self?.titleView.markedTextRange == nil { self?.content?.onType?($0) }
             self?.updateTrailing(isEditing: true)
         }
         titleView.onEndEditing = { [weak self] in self?.commit() }
@@ -256,6 +257,11 @@ final class ChecklistRowView: UIStackView, UIGestureRecognizerDelegate {
         content.onRename(title)
     }
 
+    /// All of the row after the title is the title's.
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        super.point(inside: CGPoint(x: min(point.x, bounds.maxX - 1), y: point.y), with: event)
+    }
+
     override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         if gestureRecognizer === titleTap {
             return titleView.isFirstResponder == false
@@ -290,10 +296,11 @@ final class ChecklistRowView: UIStackView, UIGestureRecognizerDelegate {
         saveTitle()
     }
 
-    /// What was typed so far is a step of its own, and the editing goes on.
+    /// What was typed so far is a step of its own, and the editing goes on. While an input method composes,
+    /// it becomes one later, and the candidates stay.
     private func endTyping() {
+        guard titleView.markedTextRange == nil else { return }
         guard isEmptied == false else { return _ = titleView.resignFirstResponder() }
-        titleView.unmarkText()
         titleView.undoManager?.removeAllActions()
         saveTitle()
         titleBefore = titleView.text.trimmingCharacters(in: .whitespacesAndNewlines)

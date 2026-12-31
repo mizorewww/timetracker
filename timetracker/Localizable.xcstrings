@@ -16515,6 +16515,29 @@
         }
       }
     },
+    "task.quantity.editor.unit.placeholder": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Required, e.g. pages"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "必填，如“页”"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "必填，如「頁」"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
     "task.quantity.editor.unitLockedFooter": {
       "extractionState": "manual",
       "localizations": {

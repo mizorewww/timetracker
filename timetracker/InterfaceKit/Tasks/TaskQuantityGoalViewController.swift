@@ -51,7 +51,7 @@ final class TaskQuantityGoalViewController: EditorViewController {
                     id: "unit",
                     title: AppStrings.localized("task.quantity.editor.unit"),
                     text: draft.unitLabel,
-                    placeholder: AppStrings.localized("task.quantity.editor.unit"),
+                    placeholder: AppStrings.localized("task.quantity.editor.unit.placeholder"),
                     configure: { $0.textAlignment = .right },
                     onChange: { [weak self] in
                         self?.draft.unitLabel = $0

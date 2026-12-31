@@ -355,11 +355,22 @@ nonisolated enum TaskAttributeFormatter {
         return nil
     }
 
-    /// How often the task repeats, and how much of its goal is done on the day it acts on.
+    /// How often the task repeats, whether the day it acts on was skipped, and how much of its goal is done then.
     @MainActor
     static func goalTexts(of task: TaskNode, actionTask: TaskNode?, in store: TimeTrackerStore) -> [String?] {
         let recurrence = store.recurrenceSummary(forTemplateTaskID: store.repeatingTaskID(for: task.id))
-        return [recurrence?.isEnabled == true ? recurrence?.summaryText : nil, quantityText(of: [actionTask, task], in: store)]
+        return [
+            recurrence?.isEnabled == true ? recurrence?.summaryText : nil,
+            actionTask.flatMap(store.occurrenceSkip).flatMap { $0.isSkipped ? skippedText(dayKey: $0.dayKey) : nil },
+            quantityText(of: [actionTask, task], in: store),
+        ]
+    }
+
+    /// Today is not named.
+    private static func skippedText(dayKey: String) -> String {
+        guard dayKey != todayDayKey(), let day = TaskRecurrenceDayKey.date(from: dayKey, timeZone: .autoupdatingCurrent)
+        else { return AppStrings.localized("project.occurrences.status.skipped") }
+        return String(format: AppStrings.localized("task.recurrence.skipped.dayFormat"), shortDayLabel(for: day, namesWeekdays: false))
     }
 
     static func completedDateText(

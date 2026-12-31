@@ -429,7 +429,7 @@ final class TasksViewController: SearchableListViewController {
             isCompleted: actionTask.isCompleted,
             colorHex: identity.visual.colorHex,
             detail: detail,
-            isLate: actionTask.isCompleted == false && displayTask.dueAt.map { TaskAttributeFormatter.isDueOverdue($0, now: now) } == true,
+            isLate: actionTask.isCompleted == false && store.isSkipped(actionTask) == false && displayTask.dueAt.map { TaskAttributeFormatter.isDueOverdue($0, now: now) } == true,
             note: segment == nil ? completedText ?? subtasks?.label : nil,
             spokenNote: completedText.map { String(format: AppStrings.localized("tasks.completedOnFormat"), $0) } ?? subtasks?.spokenLabel,
             hasRunningSubtask: segment == nil && store.hasActiveTimer(inTaskSubtree: displayTask.id),

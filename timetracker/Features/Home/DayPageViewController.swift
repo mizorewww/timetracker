@@ -211,10 +211,11 @@ final class DayPageViewController: PageEditorViewController {
             let due = TimelineLinePresentation(line: line, store: store).due
             if let due { details.append(due.text) }
             let obstacle = store.completionObstacle(of: line)
-            switch obstacle {
-            case .skippedDay: details.append(AppStrings.localized("project.occurrences.status.skipped"))
-            case .futureDay: details.append(AppStrings.localized("page.meta.futureDay"))
-            default: break
+            // The step of a skipped day has a tick of its own, so it can have no obstacle.
+            if store.isSkipped(line) {
+                details.append(AppStrings.localized("project.occurrences.status.skipped"))
+            } else if obstacle == .futureDay {
+                details.append(AppStrings.localized("page.meta.futureDay"))
             }
             if Calendar.current.isDateInToday(selectedDay), isCompleted == false, obstacle == nil, workTask.map(store.isTaskRecurrenceTemplate) == true {
                 details.append(AppStrings.localized("page.meta.notTimedYet"))

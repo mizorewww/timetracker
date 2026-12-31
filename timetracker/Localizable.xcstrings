@@ -10834,51 +10834,51 @@
         }
       }
     },
-    "project.completed.hide": {
-      "extractionState": "manual",
+    "project.completed.hideFormat": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hide"
+            "value": "Hide %d Completed"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "隐藏"
+            "value": "隐藏 %d 个已完成"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "隱藏"
+            "value": "隱藏 %d 個已完成"
           }
         }
-      }
+      },
+      "extractionState": "manual"
     },
-    "project.completed.show": {
-      "extractionState": "manual",
+    "project.completed.showFormat": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Show"
+            "value": "Show %d Completed"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "显示"
+            "value": "显示 %d 个已完成"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "顯示"
+            "value": "顯示 %d 個已完成"
           }
         }
-      }
+      },
+      "extractionState": "manual"
     },
     "project.completedAtFormat": {
       "extractionState": "manual",
@@ -11014,52 +11014,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "新增子任務"
-          }
-        }
-      }
-    },
-    "project.menu.hideCompleted": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hide Completed"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "隐藏已完成"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "隱藏已完成"
-          }
-        }
-      }
-    },
-    "project.menu.showCompleted": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show Completed"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "显示已完成"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "顯示已完成"
           }
         }
       }

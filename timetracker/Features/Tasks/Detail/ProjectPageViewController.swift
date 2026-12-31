@@ -219,7 +219,7 @@ final class ProjectPageViewController: PageEditorViewController {
             toolbarItems = multiSelectToolbar.items
         } else {
             updateTitle()
-            navigationItem.subtitle = nil
+            bottomBar = nil
             navigationItem.hidesBackButton = false
             navigationItem.rightBarButtonItems = [moreItem, .fixedSpace(Self.barItemSpacing), favoriteItem, selectItem]
         }

@@ -51,6 +51,18 @@ final class TaskMultiSelectToolbar {
         return item
     }()
 
+    /// Why Archive and Delete are dimmed, right above them.
+    private lazy var reasonLabel: UILabel = {
+        let label = UILabel()
+        label.text = AppStrings.localized("tasks.selection.stopFirst")
+        label.font = .preferredFont(forTextStyle: .footnote)
+        label.adjustsFontForContentSizeCategory = true
+        label.textColor = .secondaryLabel
+        label.textAlignment = .center
+        label.numberOfLines = 0
+        return label
+    }()
+
     private(set) lazy var items: [UIBarButtonItem] = [
         completeItem,
         .flexibleSpace(),
@@ -86,7 +98,7 @@ final class TaskMultiSelectToolbar {
         let hasActiveTimer = tasks.contains {
             context.store.hasActiveTimer(inTaskSubtree: $0.id)
         }
-        presenter.navigationItem.subtitle = hasActiveTimer ? AppStrings.localized("tasks.selection.stopFirst") : nil
+        presenter.bottomBar = hasActiveTimer ? reasonLabel : nil
         completeItem.isEnabled = hasSelection && hasIncomplete
         moveItem.isEnabled = hasSelection
         archiveItem.isEnabled = hasSelection && hasActiveTimer == false

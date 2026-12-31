@@ -92,7 +92,7 @@ final class TasksViewController: SearchableListViewController {
             toolbarItems = multiSelectToolbar.items
         } else {
             title = AppStrings.tasks
-            navigationItem.subtitle = nil
+            bottomBar = nil
             navigationItem.rightBarButtonItems = [addButton, selectItem]
         }
     }

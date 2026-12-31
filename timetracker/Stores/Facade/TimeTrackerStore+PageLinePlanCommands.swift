@@ -31,12 +31,9 @@ extension TimeTrackerStore {
         else { return AppStrings.localized("undo.refused.itemChanged") }
         guard result.obstacles.isEmpty == false else { return nil }
         guard result.obstacles.contains(.completion) == false else { return AppStrings.localized("timeline.inbox.completed") }
-        var names: [String] = []
-        for name in result.obstacles.map(\.name) where names.contains(name) == false { names.append(name) }
-        return String(
-            format: AppStrings.localized("timeline.inbox.hasContentFormat"),
-            names.formatted(.list(type: .and).locale(AppStrings.resolvedLocale))
-        )
+        // A menu has one line for it.
+        let names = Set(result.obstacles.map(\.name)), first = result.obstacles.first?.name ?? ""
+        return String(format: AppStrings.localized(names.count > 1 ? "timeline.inbox.hasMoreContentFormat" : "timeline.inbox.hasContentFormat"), first)
     }
 
     /// Visible scheduled task lines intersecting `dayInterval` (including

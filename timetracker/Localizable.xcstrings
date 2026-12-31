@@ -20199,19 +20199,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This task is completed, so it can’t return to the Inbox."
+            "value": "Already completed"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这个任务已完成，不能退回收件箱。"
+            "value": "已完成，不能退"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "這個任務已完成，不能退回收件匣。"
+            "value": "已完成，不能退"
           }
         }
       }
@@ -20314,22 +20314,45 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The Inbox keeps only a title. Returning this task would lose its %@."
+            "value": "Would lose its %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "收件箱只能放一句话。退回去会丢掉这个任务的%@，所以不能退。"
+            "value": "会丢掉%@，不能退"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "收件匣只能放一句話。退回去會丟掉這個任務的%@，所以不能退。"
+            "value": "會丟掉%@，不能退"
           }
         }
       }
+    },
+    "timeline.inbox.hasMoreContentFormat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Would lose its %@ and more"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会丢掉%@等，不能退"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "會丟掉%@等，不能退"
+          }
+        }
+      },
+      "extractionState": "manual"
     },
     "timeline.notice.alreadyPlannedFormat": {
       "localizations": {

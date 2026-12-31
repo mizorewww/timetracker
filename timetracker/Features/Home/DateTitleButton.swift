@@ -55,6 +55,9 @@ final class DateTitleButton: PressableButton {
 
         var config = UIButton.Configuration.plain()
         config.titleAlignment = .center
+        // Round corners would cut off the first letter of the second line.
+        config.cornerStyle = .fixed
+        config.background.cornerRadius = 0
         config.titleLineBreakMode = .byTruncatingTail
         config.subtitleLineBreakMode = .byTruncatingTail
         config.titlePadding = 1

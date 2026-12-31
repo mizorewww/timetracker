@@ -1,5 +1,14 @@
 import UIKit
 
+extension TimeTrackerStore {
+    /// What the timer button of a task does, wherever it is shown. Nil where there is none: the task
+    /// cannot be timed, or `isDone` says that its line is done while the task is not.
+    func timerButtonKind(for task: TaskNode, isDone: Bool = false) -> TaskTimerActionKind? {
+        let isOffered = activeSegment(for: task.id) != nil || isDone == false && isTaskAvailableForTracking(task)
+        return isOffered ? timerActionKind(for: task) : nil
+    }
+}
+
 /// What can be done with a task, the same wherever it is shown, plus the shared
 /// undoable commands for completing, archiving, deleting, and moving tasks.
 /// A page adds what only it offers to `menu`.
@@ -50,9 +59,7 @@ struct TaskActions {
                 context.stop(segment)
             }
             alongside = nil
-        } else if store.isTaskAvailableForTracking(actionTask) {
-            let kind = store.timerActionKind(for: actionTask)
-            let switches = kind == .switchTimer
+        } else if let kind = store.timerButtonKind(for: actionTask) {
             timer = RowAction(
                 title: AppStrings.localized("task.action.startTimer"),
                 swipeTitle: AppStrings.localized("task.swipe.start"),
@@ -64,7 +71,7 @@ struct TaskActions {
                 TaskTimerButton.playFeedback()
                 context.start(actionTask)
             }
-            alongside = switches ? TaskTimerButton.startAlongsideAction {
+            alongside = kind == .switchTimer ? TaskTimerButton.startAlongsideAction {
                 settle()
                 context.start(actionTask, alongside: true)
             } : nil

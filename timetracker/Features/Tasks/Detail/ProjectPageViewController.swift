@@ -305,7 +305,7 @@ final class ProjectPageViewController: PageEditorViewController {
         let draft = store.editorDraft(for: task)
         let visual = TaskVisualPresentation(iconName: draft.iconName, colorHex: draft.colorHex)
         let activeSegment = store.activeSegment(for: actionTask.id)
-        let timerState = taskTimerState(for: actionTask, isCompleted: actionTask.isCompleted)
+        let timerKind = store.timerButtonKind(for: actionTask)
         let titleText = editingTitleText ?? task.title
         let notesText = editingNotesText ?? (task.notes ?? "")
         let showsNotes = isAddingNotes || UserText.note(notesText) != nil
@@ -329,8 +329,8 @@ final class ProjectPageViewController: PageEditorViewController {
             attributeValues: attributes,
             attributeContext: TaskAttributeContext(draft: draft, store: store),
             attributesWhenOpened: attributesWhenOpened(of: task.id, now: attributes),
-            timerKind: timerState.timerKind,
-            timerNote: timerState.timerKind == nil ? timerNote(for: task, actionTask: actionTask) : nil,
+            timerKind: timerKind,
+            timerNote: timerKind == nil ? timerNote(for: task, actionTask: actionTask) : nil,
             runningSince: activeSegment?.startedAt,
             notes: notesText,
             showsNotes: showsNotes,
@@ -386,7 +386,7 @@ final class ProjectPageViewController: PageEditorViewController {
                 title: titleText,
                 isCompleted: actionTask.isCompleted,
                 visual: visual,
-                timerKind: timerState.timerKind,
+                timerKind: timerKind,
                 runningSince: activeSegment?.startedAt,
                 notes: notesText,
                 showsNotes: showsNotes,
@@ -692,7 +692,6 @@ final class ProjectPageViewController: PageEditorViewController {
         let target = store.rowActionTarget(for: task)
         let actionTask = target.actionTask
         let isCompleted = actionTask.isCompleted
-        let timer = taskTimerState(for: actionTask, isCompleted: isCompleted)
 
         return PageEditorLine(
             id: task.id,
@@ -707,10 +706,9 @@ final class ProjectPageViewController: PageEditorViewController {
                 colorHex: task.colorHex,
                 details: attributeDetails(for: task, actionTask: actionTask),
                 reason: nil,
-                timerKind: timer.timerKind,
-                runningSince: timer.runningSince,
-                isNext: false,
-                runningIdentifier: timer.runningIdentifier
+                timerKind: store.timerButtonKind(for: actionTask),
+                runningSince: store.activeSegment(for: actionTask.id)?.startedAt,
+                isNext: false
             )
         )
     }

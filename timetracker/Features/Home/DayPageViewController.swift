@@ -136,7 +136,7 @@ final class DayPageViewController: PageEditorViewController {
                 [store.parentPath(for: task)] + TaskAttributeFormatter.goalTexts(of: task, actionTask: actionTask, in: store) + [due?.text]
             ).compactMap { $0?.nilIfEmpty }.joined(separator: " · "),
             isLate: due?.isLate == true,
-            timerKind: taskTimerState(for: actionTask, isCompleted: false).timerKind,
+            timerKind: actionTask.flatMap { store.timerButtonKind(for: $0) },
             isInsertable: true
         )
         let insert = RowAction(
@@ -247,11 +247,7 @@ final class DayPageViewController: PageEditorViewController {
                 }
             }
 
-            let timer = taskTimerState(
-                for: workTask,
-                isCompleted: isCompleted,
-                runningIdentifierPrefix: "home.activeTimer.task."
-            )
+            let segment = workTask.flatMap { store.activeSegment(for: $0.id) }
 
             return PageEditorLine(
                 id: line.id, kind: .task,
@@ -261,9 +257,10 @@ final class DayPageViewController: PageEditorViewController {
                     title: task?.title ?? line.text,
                     isCompleted: isCompleted, canComplete: obstacle == nil, colorHex: task?.colorHex, details: details,
                     lateDetail: due.flatMap { $0.isLate ? $0.text : nil },
-                    reason: UserText.note(line.reason), timerKind: timer.timerKind, runningSince: timer.runningSince,
+                    reason: UserText.note(line.reason), timerKind: workTask.flatMap { store.timerButtonKind(for: $0, isDone: isCompleted) },
+                    runningSince: segment?.startedAt,
                     isNext: isNext,
-                    runningIdentifier: timer.runningIdentifier
+                    runningIdentifier: segment.map { "home.activeTimer.task.\($0.taskID.uuidString)" }
                 )
             )
         }

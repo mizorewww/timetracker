@@ -309,9 +309,7 @@ final class TimelinePlanActions {
 
     /// The same choice as in the diary.
     private func timerAction(for task: TaskNode, isCompleted: Bool = false) -> RowAction? {
-        let isRunning = store.activeSegment(for: task.id) != nil
-        guard isRunning || (!isCompleted && store.isTaskAvailableForTracking(task)) else { return nil }
-        let kind = store.timerActionKind(for: task)
+        guard let kind = store.timerButtonKind(for: task, isDone: isCompleted) else { return nil }
         return RowAction(title: kind.title, symbol: kind.labeledSystemImage, group: .timer, isDestructive: kind == .stop) { [context] in
             TaskTimerButton.playFeedback()
             context.toggleTimer(for: task.id)

@@ -434,8 +434,7 @@ final class TasksViewController: SearchableListViewController {
             spokenNote: completedText.map { String(format: AppStrings.localized("tasks.completedOnFormat"), $0) } ?? subtasks?.spokenLabel,
             hasRunningSubtask: segment == nil && store.hasActiveTimer(inTaskSubtree: displayTask.id),
             runningSince: segment?.startedAt,
-            timerKind: segment != nil ? .stop
-                : actionTask.isCompleted == false && store.isTaskAvailableForTracking(actionTask) ? store.timerActionKind(for: actionTask) : nil
+            timerKind: store.timerButtonKind(for: actionTask)
         )
 
         let actions = rowActions(for: displayTask, rowID: rowID)

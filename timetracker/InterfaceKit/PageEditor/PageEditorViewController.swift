@@ -230,20 +230,6 @@ class PageEditorViewController: ListViewController {
 
     // MARK: - Shared Helpers
 
-    func taskTimerState(
-        for task: TaskNode?,
-        isCompleted: Bool,
-        runningIdentifierPrefix: String? = nil
-    ) -> (timerKind: TaskTimerActionKind?, runningSince: Date?, runningIdentifier: String?) {
-        guard let task else { return (nil, nil, nil) }
-        let active = store.activeSegment(for: task.id)
-        let timerKind: TaskTimerActionKind? = active != nil
-            ? .stop
-            : (!isCompleted && store.isTaskAvailableForTracking(task) ? store.timerActionKind(for: task) : nil)
-        let runningIdentifier = active != nil ? runningIdentifierPrefix.map { "\($0)\(task.id.uuidString)" } : nil
-        return (timerKind, active?.startedAt, runningIdentifier)
-    }
-
     func presentFieldAlert(
         title: String, message: String?, text: String, placeholder: String, clearTitle: String?,
         onSave: @escaping (String?) -> Void

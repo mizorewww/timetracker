@@ -112,7 +112,7 @@ struct EarlierDailyTaskTests {
         try fixture.store.startTask(taskID: fixture.yesterday)
 
         let running = try await materialize(after: 1)
-        #expect(running.widgetSnapshot.recentTasks.map(\.taskID) == [fixture.today])
+        #expect(running.widgetSnapshot.recentTasks.isEmpty)
         #expect(Set(running.watchSnapshot.recentTasks.map(\.taskID)) == [fixture.yesterday, fixture.today])
     }
 

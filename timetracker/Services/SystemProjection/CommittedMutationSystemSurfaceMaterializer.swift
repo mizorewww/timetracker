@@ -98,7 +98,8 @@ actor CommittedMutationSystemSurfaceMaterializer {
             starts: input.starts,
             planned: input.planned,
             pinnedTaskIDs: quickStartTaskIDs,
-            excluding: activeTaskIDs,
+            // The day of today is not offered while an earlier one is still timed.
+            excluding: activeTaskIDs.union(activeTaskIDs.map { catalog.recurrence.workTaskID(for: $0) }),
             now: now,
             calendar: calendar
         )

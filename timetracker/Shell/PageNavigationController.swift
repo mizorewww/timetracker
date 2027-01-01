@@ -70,7 +70,7 @@ final class PageNavigationController: UINavigationController, UINavigationContro
 
         let kept = goesToStart ? [] : zip(path, details).prefix { $0 == $1.taskID }.map(\.1)
         let opened = path.dropFirst(kept.count).compactMap(store.task(for:)).map {
-            (taskID: $0.id, page: ProjectPageViewController(context: context, task: $0, returnDestination: destination))
+            (taskID: $0.id, page: ProjectPageViewController(context: context, task: $0, day: store.openedDay, returnDestination: destination))
         }
         var pages = goesToStart ? [viewControllers[0]] : viewControllers
         // What a closed detail had opened goes with it.

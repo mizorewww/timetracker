@@ -488,7 +488,7 @@ final class DayTimelineViewController: UIViewController,
                 self?.editPlan(id)
             }
         case let .task(id, _):
-            return [schedule, RowAction(title: AppStrings.localized("page.menu.openTask"), symbol: "arrow.up.forward.app") { [weak self] in self?.store.openTaskDetail(id, in: .today) }] + planActions.dayActions(taskID: id)
+            return [schedule, RowAction(title: AppStrings.localized("page.menu.openTask"), symbol: "arrow.up.forward.app") { [weak self] in self.map { $0.store.openTaskDetail(id, in: .today, on: TaskRecurrenceDayKey.value(for: $0.day, timeZone: .current)) } }] + planActions.dayActions(taskID: id)
         case .inboxItem: return [schedule]
         }
     }

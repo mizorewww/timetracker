@@ -101,6 +101,8 @@ final class TimeTrackerStore {
     var returnsToStart: [DesktopDestination: Int] = [:]
     /// The tasks open on each page, each one opened from the one before it.
     var openTaskPaths: [DesktopDestination: [UUID]] = [:]
+    /// The day that the task opened last was chosen on.
+    @ObservationIgnored var openedDay: String?
     var cloudAccountCheck: CloudAccountCheckResult?
     @ObservationIgnored var cloudAccountCheckRequestID: UUID?
     var lastSyncActivity: SyncActivityOutcome?

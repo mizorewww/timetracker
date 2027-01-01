@@ -180,6 +180,14 @@ nonisolated enum TaskAttributeFormatter {
         return !(components.hour == 23 && components.minute == 59)
     }
 
+    /// At its end, which is no time yet.
+    static func currentDay(of recurrence: TaskRecurrenceDraft) -> Date? {
+        guard let schedule = TaskRecurrenceSchedule(draft: recurrence) else { return nil }
+        let today = TaskRecurrenceDayKey.value(for: Date(), timeZone: schedule.timeZone)
+        return (schedule.latestOccurrence(onOrBefore: today) ?? schedule.occurrenceDayKeys(startingFrom: today).first { _ in true })
+            .flatMap { TaskRecurrenceDayKey.date(from: $0, timeZone: schedule.timeZone) }.map { dateOnlyDueDate(for: $0) }
+    }
+
     static func isDueOverdue(
         _ dueAt: Date,
         now: Date = Date(),
@@ -382,12 +390,13 @@ nonisolated enum TaskAttributeFormatter {
         return TaskRecurrenceDayKey.date(from: dayKey, timeZone: .autoupdatingCurrent).map { shortDayLabel(for: $0, namesWeekdays: false) }
     }
 
-    /// How often the task repeats, whether the day it acts on was skipped, and how much of its goal is done then.
+    /// What a row says below its task, on one line that is cut at the end: first when it is due.
     @MainActor
     static func details(
         of task: TaskNode, actionTask: TaskNode?, due: String?, lastNote: String? = nil, parentPath: String?, in store: TimeTrackerStore
     ) -> [String?] {
         let recurrence = store.recurrenceSummary(forTemplateTaskID: store.repeatingTaskID(for: task.id))
+        let running = otherDayRunningText(of: actionTask, in: store)
         return [
             due,
             running,
@@ -399,7 +408,6 @@ nonisolated enum TaskAttributeFormatter {
         ]
     }
 
-        let running = otherDayRunningText(of: actionTask, in: store)
     /// Today is not named.
     private static func skippedText(dayKey: String) -> String {
         otherDayText(dayKey: dayKey).map { String(format: AppStrings.localized("task.recurrence.skipped.dayFormat"), $0) }

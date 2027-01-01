@@ -180,7 +180,7 @@ final class DayPageViewController: PageEditorViewController {
                     view.onInsert = insert.handler
                 }
             },
-            onSelect: { [store] in store.openTaskDetail(task.id, in: .today) }
+            onSelect: { [store, dayKey] in store.openTaskDetail(task.id, in: .today, on: dayKey) }
         )
         row.trailingSwipe = [insert, skip].compactMap(\.self)
         row.menu = menu

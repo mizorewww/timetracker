@@ -259,7 +259,7 @@ final class TaskAttributeChipsView: UIView {
         )
 
         let dueText = values.dueAt.map { TaskAttributeFormatter.dueText(date: $0, now: now) }
-        let isOverdue = values.dueAt.map { TaskAttributeFormatter.isDueOverdue($0, now: now) } ?? false
+        let isOverdue = context.skip?.isSkipped != true && values.dueAt.map { TaskAttributeFormatter.isDueOverdue($0, now: now) } == true
         Self.styleChip(
             dueButton,
             symbol: "flag",
@@ -480,7 +480,8 @@ final class TaskAttributeChipsView: UIView {
             ("task.attr.nextMonday", "calendar", TaskAttributeFormatter.nextMondayDate(now: now, calendar: calendar)),
         ]
 
-        var items: [UIMenuElement] = days.map { key, symbol, day in
+        // Each day of a repeating task brings its own date.
+        var items: [UIMenuElement] = values.activeRecurrence == nil ? days.map { key, symbol, day in
             UIAction(
                 title: AppStrings.localized(key),
                 image: UIImage(systemName: symbol),
@@ -488,21 +489,21 @@ final class TaskAttributeChipsView: UIView {
             ) { [weak self] _ in
                 self?.updateValues { $0.dueAt = TaskAttributeFormatter.dueDate(on: day, keepingTimeOf: $0.dueAt) }
             }
-        }
-        items += [
+        } + [
             UIAction(
                 title: AppStrings.localized("task.attr.chooseDate"),
                 image: UIImage(systemName: "calendar.badge.plus")
             ) { [weak self] _ in
-                self?.presentDueDatePicker(isTimeOn: false)
+                self?.presentDueDatePicker(time: .optional(isOn: false))
             },
-            UIAction(
-                title: AppStrings.localized("task.attr.due.chooseTime"),
-                image: UIImage(systemName: "clock")
-            ) { [weak self] _ in
-                self?.presentDueDatePicker(isTimeOn: true)
-            },
-        ]
+        ] : []
+        items.append(UIAction(
+            title: AppStrings.localized("task.attr.due.chooseTime"),
+            image: UIImage(systemName: "clock")
+        ) { [weak self] _ in
+            guard let self else { return }
+            presentDueDatePicker(time: values.activeRecurrence == nil ? .optional(isOn: true) : .only)
+        })
 
         if values.dueAt != nil {
             items.append(UIMenu(options: .displayInline, children: [
@@ -518,12 +519,12 @@ final class TaskAttributeChipsView: UIView {
         return items
     }
 
-    private func presentDueDatePicker(isTimeOn: Bool) {
+    private func presentDueDatePicker(time: TaskDateAttributePickerViewController.Time) {
         guard let presenter else { return }
         let picker = TaskDateAttributePickerViewController(
             title: AppStrings.localized("task.attr.due"),
-            initialDate: values.dueAt,
-            time: .optional(isOn: isTimeOn)
+            initialDate: values.dueAt ?? (time == .only ? values.activeRecurrence.flatMap { TaskAttributeFormatter.currentDay(of: $0) } : nil),
+            time: time
         ) { [weak self] date in
             self?.updateValues { $0.dueAt = date }
         }

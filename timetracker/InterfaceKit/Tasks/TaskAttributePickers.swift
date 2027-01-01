@@ -86,6 +86,8 @@ final class TaskDateAttributePickerViewController: TaskAttributeSheetViewControl
         /// With a switch, which a date that has a time turns on.
         case optional(isOn: Bool)
         case required
+        /// The day stays as it is.
+        case only
     }
 
     private let time: Time
@@ -143,13 +145,13 @@ final class TaskDateAttributePickerViewController: TaskAttributeSheetViewControl
 
         stack.axis = .vertical
         stack.spacing = 12
-        stack.addArrangedSubview(calendarView)
+        if time != .only { stack.addArrangedSubview(calendarView) }
 
         if time != .none {
             let separator = UIView()
             separator.backgroundColor = .separator
             separator.snp.makeConstraints { $0.height.equalTo(1 / max(traitCollection.displayScale, 1)) }
-            stack.addArrangedSubview(separator)
+            if time != .only { stack.addArrangedSubview(separator) }
 
             timeRow.titleLabel.text = AppStrings.localized("task.attr.due.time")
             showTime()
@@ -168,7 +170,7 @@ final class TaskDateAttributePickerViewController: TaskAttributeSheetViewControl
                 timeRow.control.alpha = isTimeEnabled ? 1 : 0
             }, for: .valueChanged)
 
-            if time != .required { timeRow.addArrangedSubview(timeSwitch) }
+            if case .optional = time { timeRow.addArrangedSubview(timeSwitch) }
             // It keeps its place, so that the switch does too.
             timeRow.control.alpha = isTimeEnabled ? 1 : 0
             stack.addArrangedSubview(timeRow)
@@ -187,14 +189,16 @@ final class TaskDateAttributePickerViewController: TaskAttributeSheetViewControl
         scrollAttributeContent(stack)
 
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (controller: Self, _) in
-            TaskAttributeSheetPresenter.updatePreferredSize(of: controller, fitting: controller.stack, minimumHeight: 380)
+            TaskAttributeSheetPresenter.updatePreferredSize(of: controller, fitting: controller.stack, minimumHeight: controller.minimumHeight)
         }
     }
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        TaskAttributeSheetPresenter.updatePreferredSize(of: self, fitting: stack, minimumHeight: 380)
+        TaskAttributeSheetPresenter.updatePreferredSize(of: self, fitting: stack, minimumHeight: minimumHeight)
     }
+
+    private var minimumHeight: CGFloat { time == .only ? 100 : 380 }
 
     func dateSelection(_ selection: UICalendarSelectionSingleDate, didSelectDate dateComponents: DateComponents?) {
         if let dateComponents {
@@ -234,7 +238,7 @@ final class TaskDateAttributePickerViewController: TaskAttributeSheetViewControl
         return switch time {
         case .none: calendar.startOfDay(for: day)
         case .optional where isTimeEnabled == false: TaskAttributeFormatter.dateOnlyDueDate(for: day, calendar: calendar)
-        case .optional, .required:
+        case .optional, .required, .only:
             calendar.date(bySettingHour: parts.hour ?? 18, minute: parts.minute ?? 0, second: 0, of: day) ?? day
         }
     }

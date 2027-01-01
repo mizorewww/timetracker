@@ -51,8 +51,12 @@ extension TimeTrackerStore {
 
     /// Opens a task on the page it was chosen on, so that going back returns
     /// there. A task chosen on another task's page opens above that one.
-    func openTaskDetail(_ taskID: UUID, in destination: DesktopDestination = .tasks, fromTask parentID: UUID? = nil) {
+    /// `dayKey` is the day it was chosen on, which a repeating task shows when that is still to come.
+    func openTaskDetail(
+        _ taskID: UUID, in destination: DesktopDestination = .tasks, fromTask parentID: UUID? = nil, on dayKey: String? = nil
+    ) {
         guard isTaskDetailRouteValid(taskID) else { return }
+        openedDay = dayKey
         selectTask(taskID, revealInToday: false)
         let path = openTaskPaths[destination] ?? []
         if parentID != nil, let open = path.firstIndex(of: taskID) {

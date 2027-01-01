@@ -31,7 +31,7 @@ final class TaskQuantityGoalViewController: EditorViewController {
             hasProgress: task.map { TaskAttributeContext(draft: store.editorDraft(for: $0), store: store).hasQuantityProgress } ?? false,
             unfinished: { $0.map { .quantityGoal($0, taskID: taskID) } }
         ) { goal in
-            guard var values = store.task(for: taskID).map(store.attributeValues) else { return }
+            guard var values = store.task(for: taskID).map({ store.attributeValues(of: $0) }) else { return }
             values.quantityGoal = goal
             _ = context.applyAttributes(values, toTaskID: taskID)
         }

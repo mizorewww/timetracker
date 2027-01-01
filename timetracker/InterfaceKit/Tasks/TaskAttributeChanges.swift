@@ -2,25 +2,26 @@ import Foundation
 
 extension TimeTrackerStore {
     /// The dates and the rule of a repeating task stand on the page of each of its days, and are changed there.
-    func attributeValues(of task: TaskNode) -> TaskAttributeValues {
+    /// `dayToCome` is for the page of a day that has no task yet.
+    func attributeValues(of task: TaskNode, on dayToCome: String? = nil) -> TaskAttributeValues {
         var values = TaskAttributeValues(draft: editorDraft(for: task))
         if let repeatingTask = self.task(for: repeatingTaskID(for: task.id)) {
             values.startDayKey = values.startDayKey ?? repeatingTask.startDayKey
             values.recurrence = editorDraft(for: repeatingTask).recurrence
         }
-        values.dueAt = dueDate(of: task)
-        values.remindAt = reminderDate(of: task)
+        values.dueAt = dueDate(of: task, on: dayToCome)
+        let day = dayToCome.flatMap { TaskRecurrenceDayKey.date(from: $0, timeZone: .autoupdatingCurrent) }
+        values.remindAt = reminderDate(of: task, now: max(day ?? .distantPast, Date()))
         return values
     }
 }
 
 extension SceneContext {
     /// Changes what a page shows of a task, and returns the task that it was written to: a day or the task that repeats.
-    func applyAttributes(_ nextValues: TaskAttributeValues, toTaskID shownTaskID: UUID) -> UUID? {
+    func applyAttributes(_ nextValues: TaskAttributeValues, toTaskID shownTaskID: UUID, on dayToCome: String? = nil) -> UUID? {
         guard var task = store.task(for: shownTaskID) else { return nil }
-        let shown = store.attributeValues(of: task)
+        let shown = store.attributeValues(of: task, on: dayToCome)
         guard shown != nextValues else { return task.id }
-        let change = Self.attributeChange(from: shown, to: nextValues)
         let isOfDay = shown.estimatedMinutes != nextValues.estimatedMinutes || shown.quantityGoal != nextValues.quantityGoal
             || (shown.dueAt != nextValues.dueAt && task.dueAt != nil) || (shown.remindAt != nextValues.remindAt && task.remindAt != nil)
         if isOfDay == false, let repeatingTask = store.task(for: store.repeatingTaskID(for: shownTaskID)) { task = repeatingTask }
@@ -34,6 +35,10 @@ extension SceneContext {
             // It goes on with the dates of the day it was on.
             (values.dueAt, values.remindAt) = (shown.dueAt, shown.remindAt)
         }
+        // It says the date that the page will show.
+        var told = nextValues
+        if told.activeRecurrence != nil { told.dueAt = told.dueAt.map { store.dueDate($0, of: task, on: dayToCome) } }
+        let change = Self.attributeChange(from: shown, to: told)
         var draft = stored
         values.applying(to: &draft)
         return saveTask(

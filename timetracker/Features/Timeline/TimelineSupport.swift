@@ -272,6 +272,9 @@ final class TimelinePlanActions {
     /// Opens the task on the day of the line. Where it has nothing on that day, it says which day opens.
     func openTask(of lineID: UUID) {
         guard let line = store.pageLine(id: lineID), let taskID = line.taskID else { return }
+        if store.obstacle(of: line) == .futureDay {
+            return store.openTaskDetail(store.repeatingTaskID(for: taskID), in: .today, on: line.dayKey)
+        }
         if store.pageTaskID(of: line) == nil, store.obstacle(of: line) == nil {
             guard context.feedbackRouter.perform({ try store.generateDay(ofPageLine: lineID) }) != nil else { return }
         }

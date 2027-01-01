@@ -124,12 +124,15 @@ extension TimeTrackerStore {
     /// The one rule for when a task is due. The due date of a repeating one goes along with each of its days. Without a
     /// `dayKey` it is that of the latest day, or of the first to come.
     func dueDate(of task: TaskNode, on dayKey: String? = nil) -> Date? {
+        let repeating = self.task(for: repeatingTaskID(for: task.id)) ?? task
+        if let dueAt = task.dueAt, task.id != repeating.id { return dueAt }
+        return repeating.dueAt.map { dueDate($0, of: task, on: dayKey) }
+    }
+
+    /// What the due date of the repeating task is on a day of it.
+    func dueDate(_ dueAt: Date, of task: TaskNode, on dayKey: String? = nil) -> Date {
         let recurrence = taskDomainStore.recurrence, repeating = self.task(for: repeatingTaskID(for: task.id)) ?? task
-        guard task.dueAt == nil || task.id == repeating.id, let dueAt = repeating.dueAt,
-              let schedule = recurrence.rule(ofRepeating: repeating.id).flatMap(TaskRecurrenceSchedule.init(rule:))
-        else {
-            return task.dueAt ?? repeating.dueAt
-        }
+        guard let schedule = recurrence.rule(ofRepeating: repeating.id).flatMap(TaskRecurrenceSchedule.init(rule:)) else { return dueAt }
         let day = recurrence.occurrence(ofTask: task.id)?.occurrenceDayKey ?? dayKey.flatMap(schedule.latestOccurrence(onOrBefore:))
             ?? recurrence.latestOccurrence(of: repeating.id)?.occurrenceDayKey
             ?? schedule.occurrenceDayKeys(startingFrom: TaskAttributeFormatter.todayDayKey()).first { _ in true }

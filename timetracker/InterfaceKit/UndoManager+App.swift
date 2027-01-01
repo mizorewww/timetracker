@@ -351,7 +351,7 @@ extension SceneContext {
         name: String,
         toastMessage: String? = nil
     ) -> Bool {
-        let savedDraft = draft.normalized(over: stored)
+        let savedDraft = draft.normalized()
         guard savedDraft.hasChanges(from: stored) else { return true }
         // Clearing the goal deletes its amounts, which the draft does not hold.
         let clearedEntryIDs = stored.quantityGoal != nil && savedDraft.quantityGoal == nil

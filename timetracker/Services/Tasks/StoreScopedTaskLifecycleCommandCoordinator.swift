@@ -443,7 +443,7 @@ extension StoreScopedTaskLifecycleCommandCoordinator {
             }
             let taskRepository = SwiftDataTaskRepository(context: context, deviceID: DeviceIdentity.current)
             let tasks = try taskRepository.allNodes()
-            var draft = draft.normalized(over: stored)
+            var draft = draft.normalized()
             let savedTaskID: UUID
             if let taskID = draft.taskID {
                 guard let task = tasks.first(where: { $0.id == taskID }) else {

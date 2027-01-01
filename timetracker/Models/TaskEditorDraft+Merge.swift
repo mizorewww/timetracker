@@ -12,12 +12,12 @@ nonisolated enum TaskContent {
 nonisolated extension TaskEditorDraft {
     /// Whether saving this would change `stored`, the task it was made from.
     func hasChanges(from stored: TaskEditorDraft) -> Bool {
-        self != stored && normalized(over: stored) != stored
+        self != stored && normalized() != stored
     }
 
     /// What is different from `original`, other than the name, the look and the place.
     func content(beyond original: TaskEditorDraft) -> [TaskContent] {
-        let (current, original) = (normalized(over: original), original.normalized(over: original))
+        let (current, original) = (normalized(), original.normalized())
         return [
             (TaskContent.notes, current.notes != original.notes),
             (.estimate, current.estimatedMinutes != original.estimatedMinutes),
@@ -31,30 +31,25 @@ nonisolated extension TaskEditorDraft {
     }
 
     /// As it is stored: without stray whitespace, and without checklist items
-    /// that never got a title. A stored item keeps its title when it is empty.
-    func normalized(over stored: TaskEditorDraft) -> TaskEditorDraft {
+    /// that have no title.
+    func normalized() -> TaskEditorDraft {
         var draft = self
         draft.title = UserText.singleLine(title)
         draft.notes = UserText.note(notes) ?? ""
         if parentID != nil { draft.categoryID = nil }
         draft.quantityGoal?.unitLabel = UserText.singleLine(quantityGoal?.unitLabel ?? "")
         draft.recurrence = recurrence?.normalized()
-        let storedItems = stored.checklistItems.latestDraftByID
         draft.checklistItems = checklistItems.compactMap { item in
             var item = item
             item.title = UserText.singleLine(item.title)
-            if item.title.isEmpty {
-                guard let storedItem = storedItems[item.id] else { return nil }
-                item.title = storedItem.title
-            }
-            return item
+            return item.title.isEmpty ? nil : item
         }
         return draft
     }
 
     /// The same edits, made from `latest` instead of `stored`.
     func rebased(from stored: TaskEditorDraft, onto latest: TaskEditorDraft) -> TaskEditorDraft {
-        let normalized = normalized(over: stored)
+        let normalized = normalized()
         var draft = self
         func merge<Value: Equatable>(_ field: WritableKeyPath<TaskEditorDraft, Value>) {
             draft[keyPath: field] = merged(

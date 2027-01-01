@@ -165,7 +165,7 @@ extension StoreScopedPageLineCommandCoordinator {
                 let dayLines = try planVisibleLines(dayKey: dayKey, context: context)
                 if movingDay { line.sortOrder = SortOrderPolicy.after(dayLines.filter { $0.id != line.id }.map(\.sortOrder).max()) }
                 if let taskID = line.taskID,
-                   let existing = existingTaskLine(taskID: taskID, excluding: line.id, in: dayLines)
+                   let existing = try taskLines(of: taskID, in: dayLines, taskRepo: taskRepo).first(where: { $0.id != line.id })
                 {
                     existingOnDay = try PlanChange.Line(existing, title: lineTitle(existing, taskRepo: taskRepo))
                 }
@@ -183,10 +183,11 @@ extension StoreScopedPageLineCommandCoordinator {
         return (events, existingOnDay)
     }
 
-    /// Another line for `taskID` on the same day, preferring the earliest timed block.
-    static func existingTaskLine(taskID: UUID, excluding lineID: UUID? = nil, in dayLines: [PageLine]) -> PageLine? {
-        let matches = dayLines.filter { $0.kind == .task && $0.taskID == taskID && $0.id != lineID }
-        return matches.min { ($0.startsAt ?? .distantFuture) < ($1.startsAt ?? .distantFuture) }
+    /// The lines of a day for a task, the earliest timed block first. A repeating task and its days are one.
+    private static func taskLines(of taskID: UUID, in dayLines: [PageLine], taskRepo: SwiftDataTaskRepository) throws -> [PageLine] {
+        let recurrence = try taskRepo.recurrenceFacts(), repeatingTaskID = recurrence.repeatingTaskID(for: taskID)
+        return dayLines.filter { $0.kind == .task && $0.taskID.map(recurrence.repeatingTaskID) == repeatingTaskID }
+            .sorted { ($0.startsAt ?? .distantFuture) < ($1.startsAt ?? .distantFuture) }
     }
 
     /// Removes a task line from its day in one transaction and returns a reversible `PlanChange`.
@@ -232,14 +233,15 @@ extension StoreScopedPageLineCommandCoordinator {
                 }
                 resolvedTaskID = existingTaskID
                 taskTitle = existingTask.title
+                let taskLines = try Self.taskLines(of: existingTaskID, in: dayLines, taskRepo: taskRepo)
                 if cleanedStep.isEmpty, let startsAt,
-                   let unscheduled = dayLines.first(where: { $0.kind == .task && $0.taskID == existingTaskID && $0.startsAt == nil && !$0.hasCustomStep && $0.completedAt == nil })
+                   let unscheduled = taskLines.first(where: { $0.startsAt == nil && !$0.hasCustomStep && $0.completedAt == nil })
                 {
                     let before = PlanChange.Line(unscheduled, title: taskTitle)
                     let (planEvents, sibling) = try Self.plan(unscheduled, dayKey: dayKey, startsAt: startsAt, minutes: minutes, in: context)
                     return (.created(PlanChange(lineID: unscheduled.id, before: before, after: PlanChange.Line(unscheduled, title: taskTitle), existingOnDay: sibling)), planEvents)
                 }
-                if let existing = Self.existingTaskLine(taskID: existingTaskID, in: dayLines) {
+                if let existing = taskLines.first {
                     let info = PlanChange.Line(existing, title: taskTitle)
                     if startsAt == nil, cleanedStep.isEmpty { return (.alreadyPlanned(info), []) }
                     existingOnDay = info

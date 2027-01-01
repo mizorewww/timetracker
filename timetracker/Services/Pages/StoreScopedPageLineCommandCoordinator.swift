@@ -183,7 +183,7 @@ struct StoreScopedPageLineCommandCoordinator {
 
     /// The other lines, on any day, whose tick acts on the same task.
     private static func otherLines(for taskID: UUID?, besides line: PageLine, recurrence: TaskRecurrenceFacts, context: ModelContext) throws -> [PageLine] {
-        let ids = [taskID, line.taskID]
+        let ids = [taskID, line.taskID, taskID.map(recurrence.repeatingTaskID)]
         return try context.fetch(FetchDescriptor<PageLine>(predicate: #Predicate { ids.contains($0.taskID) }))
             .visibleDeduplicatedByID()
             .filter { $0.id != line.id && $0.kind == .task && $0.workTaskID(in: recurrence) == taskID }

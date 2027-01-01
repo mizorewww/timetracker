@@ -822,7 +822,8 @@ class PageEditorViewController: ListViewController {
         view.endEditing(true); settle()
         pickExistingTask { [weak self] taskID, title in
             guard let self else { return }
-            if let existing = lines.first(where: { $0.taskID == taskID }) {
+            let repeatingTaskID = context.store.repeatingTaskID
+            if let existing = lines.first(where: { $0.taskID.map(repeatingTaskID) == repeatingTaskID(taskID) }) {
                 scrollToRow(Self.rowPrefix + existing.id.uuidString, at: .centeredVertically, animated: true)
                 context.undoManager?.showToast(String(format: AppStrings.localized("page.notice.alreadyOnDayFormat"), title))
                 return

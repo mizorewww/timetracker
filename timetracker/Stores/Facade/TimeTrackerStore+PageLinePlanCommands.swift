@@ -76,9 +76,9 @@ extension TimeTrackerStore {
         _ = pageLinesRevision
         _ = taskReadModelRevision
         let lines = pageLineDomainStore.lines.filter { $0.kind == .task && $0.dayKey.isEmpty == false && isShown($0) }
-        let lastDay = Dictionary(lines.compactMap { line in line.taskID.map { ($0, line.dayKey) } }, uniquingKeysWith: max)
+        let lastDay = Dictionary(lines.compactMap { line in line.taskID.map { (repeatingTaskID(for: $0), line.dayKey) } }, uniquingKeysWith: max)
         return lines
-            .filter { $0.dayKey < dayKey && ($0.taskID.flatMap { lastDay[$0] } ?? $0.dayKey) == $0.dayKey }
+            .filter { $0.dayKey < dayKey && ($0.taskID.flatMap { lastDay[repeatingTaskID(for: $0)] } ?? $0.dayKey) == $0.dayKey }
             .sorted { ($0.dayKey, $0.startsAt ?? .distantFuture, $0.sortOrder, $0.id) < ($1.dayKey, $1.startsAt ?? .distantFuture, $1.sortOrder, $1.id) }
     }
 

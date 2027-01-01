@@ -1,6 +1,7 @@
 import Foundation
 import OSLog
 import SwiftData
+import UIKit
 
 nonisolated enum CommittedMutationSystemProjectionSink:
     CaseIterable,
@@ -70,6 +71,12 @@ final class CommittedMutationSystemProjectionScheduler {
         guard drainTask == nil else { return }
         drainTask = Task { [weak self] in
             await self?.drain()
+        }
+        // The app may leave the screen at once, and would stop before the surfaces have it.
+        let background = UIApplication.shared.beginBackgroundTask()
+        Task {
+            await waitForSurfaces(atMost: .seconds(20))
+            UIApplication.shared.endBackgroundTask(background)
         }
     }
 

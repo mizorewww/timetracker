@@ -38,8 +38,11 @@ extension SceneContext {
             store.showDestination(.today)
             if segments.count == 1 {
                 stop(segments[0])
-            } else {
-                undoManager?.showToast(AppStrings.localized(segments.isEmpty ? "timer.toast.noneToStop" : "timer.toast.severalToStop"))
+            } else if segments.isEmpty {
+                undoManager?.showToast(AppStrings.localized("timer.toast.noneToStop"))
+            } else if presentationRouter.present(.startTaskPicker) == false {
+                // Another sheet is open.
+                undoManager?.showToast(AppStrings.localized("timer.toast.severalToStop"))
             }
             return .handled
         case .newTask:

@@ -496,12 +496,12 @@ final class TimerBarView: UIView, UITextFieldDelegate {
         let showsAge = if case let .idle(previous, phase) = mode { phase != nil || previous.note == nil } else { false }
         guard isStoppedTimerGone || showsAge else { return }
         scheduledRefresh = Task { @MainActor [weak self] in
-            // The prompt of a deleted record ends at once, but outside `updateProperties()`.
+            // A prompt that another timer or a deletion took the place of ends at once, but outside `updateProperties()`.
             if isStoppedTimerGone == false { try? await Task.sleep(for: .seconds(60)) }
             guard let self, Task.isCancelled == false else { return }
             if isStoppedTimerGone {
                 finishNote()
-                if store.stoppedTimerRecord == nil { store.recentlyStoppedTimer = nil }
+                if store.recentlyStoppedTimer?.segmentID != stoppedID { store.recentlyStoppedTimer = nil }
             }
             refresh()
         }

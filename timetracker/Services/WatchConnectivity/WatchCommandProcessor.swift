@@ -60,7 +60,7 @@ struct WatchCommandProcessor {
     var processedIDDefaults: UserDefaults = AppDefaults.shared
 
     static func handle(_ commands: [WatchTimerCommand]) {
-        guard commands.isEmpty == false, AppCloudSync.allowsUserWrites else { return }
+        guard commands.isEmpty == false else { return }
         let container = AppModelContainerFactory.shared
         let events = WatchCommandProcessor(session: StoreMutationSession(container: container))
             .process(commands)

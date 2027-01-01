@@ -22,8 +22,6 @@ struct SyncStatus {
             AppStrings.localized("sync.storage.local")
         case AppCloudSync.modeLocalFallback:
             AppStrings.localized("sync.storage.localFallback")
-        case AppCloudSync.modeInMemoryFallback:
-            AppStrings.localized("sync.storage.temporary")
         default:
             mode
         }
@@ -40,18 +38,6 @@ struct SyncStatus {
                 state: .syncing,
                 title: AppStrings.localized("sync.state.syncing.title"),
                 message: AppStrings.localized("sync.state.syncing.message")
-            )
-        }
-
-        if mode == AppCloudSync.modeInMemoryFallback {
-            return SyncFeedback(
-                state: .temporaryStore,
-                title: AppStrings.localized("sync.state.temporary.title"),
-                message: String(
-                    format: AppStrings.localized("sync.state.temporary.message"),
-                    storageStatusText,
-                    lastError?.isEmpty == false ? lastError! : accountStatus
-                )
             )
         }
 
@@ -141,7 +127,6 @@ nonisolated enum SyncFeedbackState: Equatable, Sendable {
     case needsRestart
     case failed
     case localOnly
-    case temporaryStore
 
     var symbolName: String {
         switch self {
@@ -159,8 +144,6 @@ nonisolated enum SyncFeedbackState: Equatable, Sendable {
             "exclamationmark.icloud"
         case .localOnly:
             "externaldrive"
-        case .temporaryStore:
-            "externaldrive.badge.exclamationmark"
         }
     }
 }

@@ -13,22 +13,21 @@ nonisolated struct StoreMutationSession: Sendable {
 
     let container: ModelContainer
 
-    /// Authorizes the write and runs the operation in a fresh context committed
+    /// Runs the operation in a fresh context committed
     /// with one atomic save.
     @MainActor
     func withFreshMutationContext<Result>(
         author: TimeTrackerHistoryAuthor = .localMutation,
         _ operation: (ModelContext) throws -> Result
     ) throws -> Result {
-        try AppCloudSync.requireUserWritesAllowed()
-        return try withLockedFreshContext { context in
+        try withLockedFreshContext { context in
             try context.performAtomicMutation(author: author) {
                 try operation(context)
             }
         }
     }
 
-    /// Holds the store lock around a fresh context without authorizing or
+    /// Holds the store lock around a fresh context without
     /// saving, for consistent reads and for callers off the main actor that
     /// authorize and save themselves.
     func withLockedFreshContext<Result>(

@@ -20,8 +20,6 @@ enum AppCloudSync {
     nonisolated static let modeICloud = "iCloud"
     nonisolated static let modeLocal = "Local"
     nonisolated static let modeLocalFallback = "Local fallback"
-    nonisolated static let modeInMemoryFallback =
-        "In-memory fallback"
     nonisolated static let modeDemoData = "Demo data"
 
     /// Named apart from the pre-UIKit "TimeTracker" store, which stays on disk
@@ -60,20 +58,6 @@ enum AppCloudSync {
         AppDefaults.shared.string(forKey: errorKey)
     }
 
-    static var persistenceWriteSafety: PersistenceWriteSafety {
-        persistenceMode == modeInMemoryFallback ? .ephemeral(lastError) : .ready
-    }
-
-    static var allowsUserWrites: Bool {
-        persistenceWriteSafety == .ready
-    }
-
-    static func requireUserWritesAllowed() throws {
-        guard allowsUserWrites else {
-            throw PersistenceWriteError.blocked(persistenceWriteSafety.message)
-        }
-    }
-
     /// Whether to check the iCloud account automatically: every launch except
     /// test and demo ones, whose stores never sync.
     static var checksCloudAccountAutomatically: Bool {
@@ -96,14 +80,6 @@ enum AppCloudSync {
     static func recordLocalFallback(error: Error) {
         recordMode(modeLocalFallback, error: error.localizedDescription)
         logger.error("CloudKit storage fell back to local store: \(error.localizedDescription, privacy: .public)")
-    }
-
-    static func recordEmergencyInMemoryFallback(error: Error) {
-        recordMode(
-            modeInMemoryFallback,
-            error: String(format: AppStrings.localized("sync.temporaryStoreError"), error.localizedDescription)
-        )
-        logger.fault("Persistent storage fell back to in-memory store: \(error.localizedDescription, privacy: .public)")
     }
 
     static func checkAccountStatus() async -> CloudAccountCheckResult {

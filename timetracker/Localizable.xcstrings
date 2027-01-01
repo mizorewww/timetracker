@@ -20169,6 +20169,29 @@
         }
       }
     },
+    "timeline.partFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the %2$@ part of %1$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@的 %2$@ 这一段"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@的 %2$@ 這一段"
+          }
+        }
+      }
+    },
     "timeline.replan.allDone": {
       "extractionState": "manual",
       "localizations": {
@@ -23635,6 +23658,29 @@
         }
       }
     },
+    "undo.timeline.movedPartFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move the %2$@ part of “%1$@”"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移动“%1$@”的 %2$@ 这一段"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移動「%1$@」的 %2$@ 這一段"
+          }
+        }
+      }
+    },
     "undo.timeline.removedFormat": {
       "extractionState": "manual",
       "localizations": {
@@ -23654,6 +23700,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "從這天移除「%@」"
+          }
+        }
+      }
+    },
+    "undo.timeline.removedPartFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove the %2$@ part of “%1$@” from day"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从这天拿掉“%1$@”的 %2$@ 这一段"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "從這天移除「%1$@」的 %2$@ 這一段"
           }
         }
       }
@@ -23681,6 +23750,29 @@
         }
       }
     },
+    "undo.timeline.resizedPartFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change duration of the %2$@ part of “%1$@”"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "改“%1$@”的 %2$@ 这一段的时长"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "修改「%1$@」的 %2$@ 這一段的時長"
+          }
+        }
+      }
+    },
     "undo.timeline.returnedToInboxFormat": {
       "extractionState": "manual",
       "localizations": {
@@ -23700,6 +23792,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "退回收件匣「%@」"
+          }
+        }
+      }
+    },
+    "undo.timeline.returnedToInboxPartFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Return the %2$@ part of “%1$@” to Inbox"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "退回收件箱“%1$@”的 %2$@ 这一段"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "退回收件匣「%1$@」的 %2$@ 這一段"
           }
         }
       }
@@ -23727,6 +23842,29 @@
         }
       }
     },
+    "undo.timeline.scheduledPartFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schedule the %2$@ part of “%1$@”"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安排“%1$@”的 %2$@ 这一段"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安排「%1$@」的 %2$@ 這一段"
+          }
+        }
+      }
+    },
     "undo.timeline.unscheduledFormat": {
       "extractionState": "manual",
       "localizations": {
@@ -23746,6 +23884,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "改為未定時間「%@」"
+          }
+        }
+      }
+    },
+    "undo.timeline.unscheduledPartFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move the %2$@ part of “%1$@” to Unscheduled"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "改为未定时间“%1$@”的 %2$@ 这一段"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "改為未定時間「%1$@」的 %2$@ 這一段"
           }
         }
       }

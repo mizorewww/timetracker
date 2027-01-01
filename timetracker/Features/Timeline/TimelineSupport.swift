@@ -209,7 +209,7 @@ final class TimelinePlanActions {
         }
         switch result {
         case let .created(change)?:
-            let copy = Self.copy(for: change)
+            let copy = Self.copy(for: change, in: store)
             let undoDay = Self.day(for: change.before)
             context.registerUndo(name: copy.actionName, message: copy.banner, showsToast: showsToast, onUndone: { [onUndoNavigate] in
                 // A plan that was new is on no day now.
@@ -220,7 +220,7 @@ final class TimelinePlanActions {
             return .changed
         case let .alreadyPlanned(existing)?:
             if showsToast {
-                let notice = String(format: AppStrings.localized("timeline.notice.alreadyPlannedFormat"), Self.placeText(existing))
+                let notice = Self.sentence("timeline.notice.alreadyPlannedFormat", Self.placeText(existing))
                 context.undoManager?.showToast(String(format: AppStrings.localized("timeline.undo.titledFormat"), existing.title, notice))
             }
             return .alreadyPlanned
@@ -246,8 +246,7 @@ final class TimelinePlanActions {
         let title = presentation.stepText ?? presentation.title
         let day = Self.day(startsAt: line.startsAt, dayKey: line.dayKey)
         // The message ends with the day.
-        let part = line.startsAt.map { TimeDisplayFormatter.hourMinute($0) }
-            ?? AppStrings.localized("timeline.replan.unscheduled").lowercased(with: AppStrings.resolvedLocale)
+        let part = Self.partText(line.startsAt)
         let wasTaskCompleted = store.workTask(of: line)?.isCompleted
         func text(_ key: String, part partKey: String) -> String {
             // Of a task with several plans only this part may have changed.
@@ -422,26 +421,51 @@ final class TimelinePlanActions {
         return [TaskAttributeFormatter.shortDayLabel(for: day, namesWeekdays: false, inSentence: true), time].compactMap(\.self).joined(separator: " ")
     }
 
-    private static func copy(for change: PlanChange) -> (banner: String, actionName: String) {
+    /// A day in Chinese words has no space beside it, a time does.
+    private static func sentence(_ key: String, _ place: String) -> String {
+        String(format: AppStrings.localized(key), place).replacing(/(\p{Han}) (\p{Han})/) { "\($0.1)\($0.2)" }
+    }
+
+    /// Which part of a task with several plans it is.
+    private static func partText(_ startsAt: Date?) -> String {
+        startsAt.map { TimeDisplayFormatter.hourMinute($0) } ?? AppStrings.localized("timeline.replan.unscheduled").lowercased(with: AppStrings.resolvedLocale)
+    }
+
+    /// Whether the day has another line of that name.
+    private static func isOneOfSeveral(_ lineID: UUID, named title: String, on dayKey: String, in store: TimeTrackerStore) -> Bool {
+        store.visiblePageLines(forDayKey: dayKey).contains {
+            $0.id != lineID && $0.kind == .task && ($0.taskID.flatMap(store.task(for:))?.title ?? $0.text) == title
+        }
+    }
+
+    /// The task of a line, and which part of it that is where the name alone does not say so, as when it is the `edited` one.
+    func partTitle(of line: PageLine, besides edited: String) -> String? {
+        let title = TimelineLinePresentation(line: line, store: store).title
+        guard title == edited || Self.isOneOfSeveral(line.id, named: title, on: line.dayKey, in: store) else { return title.nilIfEmpty }
+        return String(format: AppStrings.localized("timeline.partFormat"), title, Self.partText(line.startsAt))
+    }
+
+    private static func copy(for change: PlanChange, in store: TimeTrackerStore) -> (banner: String, actionName: String) {
         let (before, after) = (change.before, change.after)
-        func text(_ key: String, _ argument: String? = nil) -> String {
-            argument.map { String(format: AppStrings.localized(key), $0) } ?? AppStrings.localized(key)
+        func text(_ key: String, _ place: String? = nil) -> String {
+            place.map { sentence(key, $0) } ?? AppStrings.localized(key)
         }
 
         var body: String?
-        var nameKey = "undo.checklist.renamedFormat"
+        // None when only the name changed.
+        var action: String?
         if case .returnedToInbox = change.task {
-            (body, nameKey) = (text("timeline.undo.returnedToInbox"), "undo.timeline.returnedToInboxFormat")
+            (body, action) = (text("timeline.undo.returnedToInbox"), "returnedToInbox")
         } else if after.isDeleted {
-            (body, nameKey) = (text("timeline.undo.removed"), "undo.timeline.removedFormat")
+            (body, action) = (text("timeline.undo.removed"), "removed")
         } else if before.isDeleted || (before.startsAt == nil && after.startsAt != nil) {
             let today = Calendar.current.startOfDay(for: Date())
             body = after.startsAt == nil && day(for: after) == today
                 ? text("timeline.undo.addedUnscheduled")
                 : text("timeline.undo.addedFormat", placeText(after, from: before.isDeleted ? today : day(for: before)))
-            nameKey = "undo.timeline.scheduledFormat"
+            action = "scheduled"
         } else if before.dayKey == after.dayKey, before.startsAt != nil, after.startsAt == nil {
-            (body, nameKey) = (text("timeline.undo.unscheduled"), "undo.timeline.unscheduledFormat")
+            (body, action) = (text("timeline.undo.unscheduled"), "unscheduled")
         } else if before.dayKey == after.dayKey, before.startsAt == after.startsAt || before.end == after.end {
             if before.startsAt != after.startsAt || before.minutes != after.minutes {
                 body = if let start = after.startsAt, let end = after.end {
@@ -451,7 +475,7 @@ final class TimelinePlanActions {
                 } else {
                     text("timeline.undo.clearedEstimate")
                 }
-                nameKey = "undo.timeline.resizedFormat"
+                action = "resized"
             }
         } else {
             var place = placeText(after, from: day(for: before))
@@ -460,10 +484,10 @@ final class TimelinePlanActions {
             } else if before.minutes != after.minutes, let end = after.end {
                 place += "–" + TimeDisplayFormatter.hourMinute(end)
             }
-            (body, nameKey) = (text("timeline.undo.movedFormat", place), "undo.timeline.movedFormat")
+            (body, action) = (text("timeline.undo.movedFormat", place), "moved")
         }
         if change.isRenamed {
-            if body != nil { nameKey = "undo.timeline.scheduledFormat" }
+            if body != nil { action = "scheduled" }
             body = body.map { text("timeline.undo.renamedAndFormat", $0.prefix(1).lowercased(with: AppStrings.resolvedLocale) + $0.dropFirst()) } ?? text("timeline.undo.renamed")
         }
 
@@ -471,7 +495,12 @@ final class TimelinePlanActions {
         if let existing = change.existingOnDay {
             banner = String(format: AppStrings.localized("timeline.undo.withExistingFormat"), banner, placeText(existing))
         }
-        return (banner, text(nameKey, after.title))
+        // As it was before, where it had a time.
+        let part = before.startsAt == nil ? after : before
+        guard let action, isOneOfSeveral(change.lineID, named: after.title, on: part.dayKey, in: store) else {
+            return (banner, String(format: AppStrings.localized(action.map { "undo.timeline.\($0)Format" } ?? "undo.checklist.renamedFormat"), after.title))
+        }
+        return (banner, String(format: AppStrings.localized("undo.timeline.\(action)PartFormat"), after.title, partText(part.startsAt)))
     }
 
     static func timeRangeText(fullInterval: DateInterval, dayInterval: DateInterval, calendar: Calendar = .current) -> String {

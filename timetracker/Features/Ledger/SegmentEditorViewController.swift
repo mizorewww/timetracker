@@ -132,7 +132,32 @@ final class SegmentEditorViewController: LedgerEditorViewController {
 
     // MARK: - Commands
 
+    override func updateProperties() {
+        takeLatest()
+        super.updateProperties()
+    }
+
+    /// Goes on from what the record is now, when it changed elsewhere meanwhile, such as by a stop. The times are
+    /// those stored. A task or a note that both changed stays as it is, and saving says so.
+    private func takeLatest() {
+        _ = context.store.analyticsRevision
+        guard let latest = context.store.segmentEditorDraft(for: draft.segmentID), latest.baseline != draft.baseline else { return }
+        let old = initialDraft
+        func isMerged(_ field: KeyPath<SegmentEditorDraft, some Equatable>) -> Bool {
+            draft[keyPath: field] == old[keyPath: field] || latest[keyPath: field] == old[keyPath: field]
+                || draft[keyPath: field] == latest[keyPath: field]
+        }
+        guard isMerged(\.taskID), isMerged(\.note) else { return }
+        var merged = latest
+        if draft.taskID != old.taskID { merged.taskID = draft.taskID }
+        if draft.note != old.note { merged.note = draft.note }
+        if latest.baseline.startedAt == old.baseline.startedAt { merged.startedAt = draft.startedAt }
+        if latest.baseline.endedAt == old.baseline.endedAt { (merged.isActive, merged.endedAt) = (draft.isActive, draft.endedAt) }
+        (initialDraft, draft) = (latest, merged)
+    }
+
     override func save() {
+        takeLatest()
         let taskTitle = draft.taskID.map { context.store.taskDisplay(for: $0).title } ?? ""
         let name = String(format: AppStrings.localized("undo.record.editedFormat"), taskTitle)
         let saved = context.performRecordChange(

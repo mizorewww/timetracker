@@ -49,7 +49,9 @@ extension TaskHierarchyPickerMode {
 
     func taskIDsOnPage(in store: TimeTrackerStore) -> Set<UUID> {
         guard case let .singleSelection(_, .pageLineTask(day, true)) = self else { return [] }
-        return Set(store.visiblePageLines(forDayKey: day).compactMap(\.taskID))
+        // A repeating task and its days are one.
+        let planned = Set(store.visiblePageLines(forDayKey: day).compactMap { $0.taskID.map(store.repeatingTaskID) })
+        return store.visibleTaskIDs.filter { planned.contains(store.repeatingTaskID(for: $0)) }
     }
 
     /// The day that is planned, if it was skipped.

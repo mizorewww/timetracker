@@ -107,6 +107,7 @@ enum UnfinishedDrafts {
             return router.present(.inboxCapture(text: text))
         case let .step(_, lineID):
             // The page asks again once it is there.
+            store.desktopDestination = .today
             return store.pageLine(id: lineID) != nil
         case let .move(taskIDs, name):
             return TaskActions.presentMove(for: taskIDs.compactMap(store.task(for:)), in: context, newCategory: name)

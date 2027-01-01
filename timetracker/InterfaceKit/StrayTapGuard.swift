@@ -27,6 +27,8 @@ final class StrayTapGuard: UIGestureRecognizer {
 
     override func touchesBegan(_ touches: Set<UITouch>, with _: UIEvent) {
         guard current == nil, touches.count == 1, let touch = touches.first else { return state = .failed }
+        // What the tap before changed is shown by now, also when both waited for a busy app.
+        view?.layoutIfNeeded()
         let tap = Tap(target: Self.target(of: touch.view), point: touch.location(in: view), time: touch.timestamp)
         current = tap
         isStray = last.map {

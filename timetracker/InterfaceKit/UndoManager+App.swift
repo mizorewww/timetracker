@@ -322,7 +322,8 @@ extension SceneContext {
             TaskAttributeFormatter.shortDayLabel(for: $0, namesWeekdays: false)
         }
         feedbackRouter.present(AppSceneFeedback(
-            title: String(format: AppStrings.localized("task.recurrence.skipped.dayFormat"), day ?? skip.dayKey), message: nil,
+            title: String(format: AppStrings.localized("task.recurrence.skipped.dayFormat"), day ?? skip.dayKey),
+            message: store.task(for: skip.taskID)?.title,
             confirmation: (skip.actionTitle, { if setSkipped(skip) { then() } }), isDestructive: false
         ))
     }

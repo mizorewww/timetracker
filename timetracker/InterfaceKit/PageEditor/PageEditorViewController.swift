@@ -572,13 +572,14 @@ class PageEditorViewController: ListViewController {
         if let line = lines.first(where: { $0.id == editingLine }) {
             textView(for: line.id)?.discardComposition(keeping: line.text)
         }
-        let (target, discarding) = context.pageHistory.resolve(
+        let (restored, discarding) = context.pageHistory.resolve(
             lines.takingBack(from: step.after, to: step.before),
             from: lines,
             isUndo: context.undoManager?.isUndoing == true
         )
+        let focus = caret(in: restored) ?? caretBeforeRemovedLine(in: restored)
         let error = edit(
-            target, focus: caret(in: target) ?? caretBeforeRemovedLine(in: target), discarding: discarding, name: step.name, restores: true
+            restored.cleaningEmptyDrafts(keeping: focus?.id), focus: focus, discarding: discarding, name: step.name, restores: true
         )
         if let error { throw error }
     }

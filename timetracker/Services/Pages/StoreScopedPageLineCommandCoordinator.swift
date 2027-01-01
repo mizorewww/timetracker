@@ -156,9 +156,9 @@ struct StoreScopedPageLineCommandCoordinator {
         }
     }
 
-    /// Ticks the line. The task is done with the last line planned for it that day
-    /// or later, unless the line `keepsOwnCompletion`. Taking a tick off reopens
-    /// the task too, or the line would stay done.
+    /// Ticks the line. The task is done with the last line planned for it on the same day,
+    /// today or later, unless the line `keepsOwnCompletion`. One left open in the past keeps
+    /// it from nothing. Taking a tick off reopens the task too, or the line would stay done.
     /// Without a `date` it keeps the time from before, or takes `now`.
     static func setCompleted(
         _ line: PageLine, isCompleted: Bool, at date: Date? = nil, recurrence: TaskRecurrenceFacts, now: Date,
@@ -173,7 +173,8 @@ struct StoreScopedPageLineCommandCoordinator {
         let taskID = line.workTaskID(in: recurrence)
         let keepsOwn = line.keepsOwnCompletion(in: recurrence)
         let others = try keepsOwn || !isCompleted ? [] : otherLines(for: taskID, besides: line, recurrence: recurrence, context: tasks.context)
-        let isLast = !others.contains { $0.completedAt == nil && $0.dayKey >= line.dayKey }
+        let today = TaskRecurrenceDayKey.value(for: now, timeZone: .current)
+        let isLast = !others.contains { $0.completedAt == nil && ($0.dayKey == line.dayKey || $0.dayKey >= today) }
         // Where the others have ticks of their own this one needs one too, or taking off theirs takes it along.
         if keepsOwn || !isCompleted || !isLast || others.contains(where: { $0.completedAt != nil && !$0.hasCustomStep }) {
             line.setCompletedAt(next(line.completedAt), now: now, deviceID: tasks.deviceID, recordingIn: &change)

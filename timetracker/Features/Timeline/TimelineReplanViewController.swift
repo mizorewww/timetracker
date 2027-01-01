@@ -99,7 +99,7 @@ final class TimelineReplanViewController: ListViewController {
             "\(dayText) · \(AppStrings.localized("timeline.replan.unscheduled")) · \(duration)"
         }
         let isOpen = outcome == nil
-        let subtitle = outcome ?? [timeText, item.presentation.stepText].compactMap(\.self).joined(separator: " · ")
+        let subtitle = outcome ?? [item.presentation.parentPath, timeText, item.presentation.stepText].compactMap(\.self).joined(separator: " · ")
 
         var summary = ListRow.detail(id: "replan.item.\(item.lineID)", DetailRow(icon: .init(symbol: isOpen ? item.presentation.symbolName : "checkmark", tint: item.presentation.accentColor), title: item.presentation.title, lines: [.caption(subtitle)]))
         summary.identifier = "timeline.replan.summary"

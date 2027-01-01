@@ -26,7 +26,7 @@ final class TimelineBlockEditorViewController: EditorViewController {
     private var isReplanning: Bool { onUndone != nil }
     private let onCommitted: (() -> Void)?
     private let initialDraft: Draft
-    /// Today was asked for, but the first free time is tomorrow.
+    /// Today was asked for, but the first free time that is long enough is tomorrow.
     private let isTodayFull: Bool
     private var draft: Draft
     private lazy var startTimeSwitch: UISwitch = {
@@ -201,12 +201,12 @@ final class TimelineBlockEditorViewController: EditorViewController {
             }),
         ]
 
-        if isTodayFull, draft.day == initialDraft.day { timeRows.insert(.message(id: "todayFull", text: AppStrings.localized("timeline.editor.todayFull"), symbol: "info.circle", color: .secondaryLabel), at: 1) }
+        if isTodayFull, draft.day == initialDraft.day { timeRows.insert(.message(id: "todayFull", text: String(format: AppStrings.localized("timeline.editor.todayFullFormat"), DurationFormatter.compact(initialDraft.durationMinutes * 60)), symbol: "info.circle", color: .secondaryLabel), at: 1) }
         if isPastViolation { timeRows.append(.message(id: "pastError", text: AppStrings.localized("timeline.editor.pastTimeError"), color: .systemRed)) }
         if let start = resolvedStart, draft.durationMinutes >= 1 {
             let conflicts = store.scheduledPageLines(overlapping: DateInterval(start: start, duration: TimeInterval(draft.durationMinutes * 60)))
                 .filter { $0.id != editedLine?.id && !store.isPageLineCompleted($0) }
-                .compactMap { TimelineLinePresentation(line: $0, store: store).title.nilIfEmpty }
+                .compactMap { actions.partTitle(of: $0, besides: draft.selectedTaskID.flatMap(store.task(for:))?.title ?? trimmedTitle) }
             if !conflicts.isEmpty {
                 timeRows.append(.message(id: "conflictWarning", text: String(format: AppStrings.localized("timeline.editor.conflictWarningFormat"), conflicts.joined(separator: "、")), symbol: "exclamationmark.triangle.fill", color: Theme.conflict))
             }

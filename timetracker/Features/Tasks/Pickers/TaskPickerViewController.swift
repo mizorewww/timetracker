@@ -267,7 +267,10 @@ final class TaskPickerViewController: SearchableListViewController {
             }
             sections += checklistChoice
             sections += store.taskTreeSections(expandedTaskIDs: expandedTaskIDs).map { section in
-                ListSection(
+                var section = section
+                // "No Category" is a place to choose, above.
+                if mode.isLocation, section.categoryID == nil { section.title = AppStrings.localized("taskLocation.uncategorizedHeader") }
+                return ListSection(
                     id: section.id,
                     headerConfiguration: TaskCategoryHeaderView.configuration(for: section),
                     rows: section.rows.filter { isShown($0.taskID, isInTree: true) }

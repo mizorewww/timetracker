@@ -104,7 +104,7 @@ extension SceneContext {
         if onItsDay == false, store.activeSegment(for: taskID) == nil,
            let skip = store.skip(of: store.latestTaskID(for: taskID), on: TaskAttributeFormatter.todayDayKey())
         {
-            return offerUnskip(skip) { start(taskID: taskID, alongside: alongside, onStart: onStart) }
+            return offerUnskip(skip, startsTimer: true) { start(taskID: taskID, alongside: alongside, onStart: onStart) }
         }
         // A timer that goes on takes the note of its record along.
         undoManager?.endTyping()

@@ -20898,6 +20898,29 @@
         }
       }
     },
+    "timer.action.unskipAndStart": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo Skip and Start"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复并开始计时"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢復並開始計時"
+          }
+        }
+      }
+    },
     "timer.otherDayFormat": {
       "localizations": {
         "en": {

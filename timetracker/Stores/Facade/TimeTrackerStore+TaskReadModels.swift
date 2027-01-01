@@ -115,6 +115,10 @@ extension TimeTrackerStore {
         taskDomainStore.recurrence.repeatingTaskID(for: taskID)
     }
 
+    func isSameTask(_ taskID: UUID?, _ other: UUID?) -> Bool {
+        taskDomainStore.recurrence.isSameTask(taskID, other)
+    }
+
     /// The task the timer and the tick of a page line act on.
     func workTask(of line: PageLine) -> TaskNode? {
         _ = taskReadModelRevision

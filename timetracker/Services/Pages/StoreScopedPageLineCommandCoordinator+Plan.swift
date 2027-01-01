@@ -183,10 +183,10 @@ extension StoreScopedPageLineCommandCoordinator {
         return (events, existingOnDay)
     }
 
-    /// The lines of a day for a task, the earliest timed block first. A repeating task and its days are one.
+    /// The lines of a day for a task, the earliest timed block first.
     private static func taskLines(of taskID: UUID, in dayLines: [PageLine], taskRepo: SwiftDataTaskRepository) throws -> [PageLine] {
-        let recurrence = try taskRepo.recurrenceFacts(), repeatingTaskID = recurrence.repeatingTaskID(for: taskID)
-        return dayLines.filter { $0.kind == .task && $0.taskID.map(recurrence.repeatingTaskID) == repeatingTaskID }
+        let recurrence = try taskRepo.recurrenceFacts()
+        return dayLines.filter { $0.kind == .task && recurrence.isSameTask($0.taskID, taskID) }
             .sorted { ($0.startsAt ?? .distantFuture) < ($1.startsAt ?? .distantFuture) }
     }
 

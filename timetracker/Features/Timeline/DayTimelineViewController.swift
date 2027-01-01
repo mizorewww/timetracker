@@ -388,7 +388,7 @@ final class DayTimelineViewController: UIViewController,
 
         // What was recorded for the block: since the one before it for the same task.
         let progress: (PageLine, DateInterval) -> CGFloat = { line, plan in
-            let from = scheduled.filter { $0.id != line.id && $0.taskID.map(self.store.repeatingTaskID) == line.taskID.map(self.store.repeatingTaskID) }.compactMap { self.store.plannedInterval(for: $0)?.end }.filter { $0 <= plan.start }.max() ?? dayInterval.start
+            let from = scheduled.filter { $0.id != line.id && self.store.isSameTask($0.taskID, line.taskID) }.compactMap { self.store.plannedInterval(for: $0)?.end }.filter { $0 <= plan.start }.max() ?? dayInterval.start
             let taskID = runningTaskID(line)
             let tracked = snap.timeline.entries.filter { $0.taskID == taskID }.reduce(0) { $0 + max(0, $1.interval.end.timeIntervalSince(max(from, $1.interval.start))) }
             return min(1, tracked / plan.duration)
@@ -513,7 +513,7 @@ final class DayTimelineViewController: UIViewController,
         updatePropertiesIfNeeded()
         if var frame = layout.frameForPlanBlock(lineID: lineID) {
             // Of one higher than the screen, its beginning.
-            frame.size.height = min(frame.height, collectionView.bounds.inset(by: collectionView.adjustedContentInset).height)
+            frame.size.height = min(frame.height, shownRect.height)
             collectionView.scrollRectToVisible(frame, animated: true)
         } else {
             trayView.revealLine(lineID)

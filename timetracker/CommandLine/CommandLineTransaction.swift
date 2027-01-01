@@ -251,7 +251,7 @@ final class CommandLineTransaction {
     private func isConverted(_ field: String, _ value: JSONValue, in row: Row, of ch: RowChange, _ facts: TaskRecurrenceFacts) throws -> Bool {
         func isSameTask(_ value: JSONValue?, _ other: JSONValue?) -> Bool {
             guard let id = value?.uuid, let other = other?.uuid else { return false }
-            return facts.repeatingTaskID(for: current(id)) == facts.repeatingTaskID(for: other)
+            return facts.isSameTask(current(id), other)
         }
         func isTick(of taskID: UUID?) throws -> Bool { try taskID.flatMap(ledger.tasks.task(id:))?.completedAt.toJSON == value }
         return switch (ch.table, field) {

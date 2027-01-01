@@ -41,7 +41,7 @@ extension TimeTrackerStore {
     func lastStop(of taskID: UUID) -> Date? {
         guard let latest = latestTimerChange(at: Date(), within: TimerGoBackPolicy.surfaceUndoWindow),
               case let .stop(segmentID) = latest.change,
-              ledgerDomainStore.segment(for: segmentID).map({ repeatingTaskID(for: $0.taskID) }) == repeatingTaskID(for: taskID)
+              isSameTask(ledgerDomainStore.segment(for: segmentID)?.taskID, taskID)
         else { return nil }
         return latest.date
     }

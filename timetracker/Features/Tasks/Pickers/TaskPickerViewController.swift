@@ -348,9 +348,8 @@ final class TaskPickerViewController: SearchableListViewController {
         return ids
     }
 
-    /// Of a repeating task, any of its days.
     private func timerIndex(ofTask taskID: UUID) -> Int? {
-        timers.firstIndex { store.repeatingTaskID(for: $0.taskID) == store.repeatingTaskID(for: taskID) }
+        timers.firstIndex { store.isSameTask($0.taskID, taskID) }
     }
 
     private func timerQuickRows() -> [ListRow] {

@@ -40,7 +40,7 @@ nonisolated struct PomodoroPlan: Identifiable, Codable, Equatable {
         rounds: Int = 4
     ) {
         self.id = id
-        self.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.name = UserText.singleLine(name)
         self.iconName = ChecklistVisualSanitizer.sanitizedIcon(iconName)
         self.colorHex = ChecklistVisualSanitizer.sanitizedColor(colorHex, fallback: "FF2D55")
         self.focusMinutes = Self.normalizedMinute(focusMinutes)

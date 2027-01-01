@@ -18263,29 +18263,6 @@
         }
       }
     },
-    "tasks.action.move.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Move To"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "移到"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "移至"
-          }
-        }
-      }
-    },
     "tasks.action.select": {
       "extractionState": "manual",
       "localizations": {

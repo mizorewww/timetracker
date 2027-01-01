@@ -143,8 +143,8 @@ final class SegmentEditorViewController: LedgerEditorViewController {
         super.updateProperties()
     }
 
-    /// Goes on from what the record is now, when it changed elsewhere meanwhile, such as by a stop. The times are
-    /// those stored. A task or a note that both changed stays as it is, and saving says so.
+    /// Goes on from what the record is now, when it changed elsewhere meanwhile, such as by a stop. A time
+    /// that was changed here stays. A task or a note that both changed stays as it is, and saving says so.
     private func takeLatest() {
         _ = context.store.analyticsRevision
         guard let latest = context.store.segmentEditorDraft(for: draft.segmentID), latest.baseline != draft.baseline else { return }
@@ -157,8 +157,8 @@ final class SegmentEditorViewController: LedgerEditorViewController {
         var merged = latest
         if draft.taskID != old.taskID { merged.taskID = draft.taskID }
         if draft.note != old.note { merged.note = draft.note }
-        if latest.baseline.startedAt == old.baseline.startedAt { merged.startedAt = draft.startedAt }
-        if latest.baseline.endedAt == old.baseline.endedAt { (merged.isActive, merged.endedAt) = (draft.isActive, draft.endedAt) }
+        if draft.startedAt != old.startedAt { merged.startedAt = draft.startedAt }
+        if draft.isActive != old.isActive || draft.endedAt != old.endedAt { (merged.isActive, merged.endedAt) = (draft.isActive, draft.endedAt) }
         (initialDraft, draft) = (latest, merged)
     }
 

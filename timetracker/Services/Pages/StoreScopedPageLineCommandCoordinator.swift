@@ -74,7 +74,8 @@ struct StoreScopedPageLineCommandCoordinator {
                     // Only moved.
                 } else if line.kind != .task {
                     // Keep minutes / reason / completedAt so undo restores them.
-                    if row.taskID != nil || row.text != line.text { row.text = line.text; row.dropWhatNoLongerApplies(); changed = true }
+                    let text = UserText.typed(line.text)
+                    if row.taskID != nil || row.text != text { row.text = text; row.dropWhatNoLongerApplies(); changed = true }
                 } else if let liveTask = try line.taskID.flatMap({ try taskRepo.task(id: $0) }) {
                     if row.taskID != liveTask.id { row.taskID = liveTask.id; changed = true }
                     let rename = try Self.applyTaskLineTitle(

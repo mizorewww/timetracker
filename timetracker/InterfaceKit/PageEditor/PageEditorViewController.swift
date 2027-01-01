@@ -384,6 +384,9 @@ class PageEditorViewController: ListViewController {
     }
 
     private func save(_ next: [PageEditorLine], discarding: Set<UUID> = []) throws -> Set<UUID> {
+        // The line with the caret is stored once it would stay without that.
+        let isKept = next.cleaningEmptyDrafts(keeping: nil).contains { $0.id == editingLine }
+        let next = isKept ? next : next.filter { $0.id != editingLine }
         // Undo may bring a line back that is hidden by now.
         let shown = Set(next.map(\.id))
         let created = try store.savePageLines(
@@ -580,9 +583,11 @@ class PageEditorViewController: ListViewController {
         // Blank lines at the end go, other than the one with the caret.
         let focus = caret(in: restored) ?? caretBeforeRemovedLine(in: restored)
         let kept = Set(restored.cleaningEmptyDrafts(keeping: nil).map(\.id))
+        var next = restored.filter { kept.contains($0.id) || $0.id == focus?.id }
+        // That one is as blank as the page below it, without the circle of a task.
+        if let focus, !kept.contains(focus.id) { next = next.settingKind(.text, for: focus.id) }
         let error = edit(
-            restored.filter { kept.contains($0.id) || $0.id == focus?.id },
-            focus: focus, discarding: discarding, name: step.name, restores: true
+            next, focus: focus, discarding: discarding, name: step.name, restores: true
         )
         if let error { throw error }
     }

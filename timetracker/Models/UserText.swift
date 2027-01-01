@@ -9,14 +9,19 @@ nonisolated enum UserText {
         return name
     }
 
+    /// An input method parts the syllables it is still composing with a space that is not seen.
+    static func typed(_ text: String) -> String {
+        text.replacingOccurrences(of: "\u{2006}", with: "")
+    }
+
     /// Nil when there is nothing but whitespace.
     static func note(_ text: String?) -> String? {
-        let note = text?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let note = text.map(typed)?.trimmingCharacters(in: .whitespacesAndNewlines)
         return note?.isEmpty == false ? note : nil
     }
 
     static func singleLine(_ text: String) -> String {
-        text.split(whereSeparator: { $0.isNewline || $0 == "\t" })
+        typed(text).split(whereSeparator: { $0.isNewline || $0 == "\t" })
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { $0.isEmpty == false }
             .joined(separator: " ")

@@ -305,7 +305,7 @@ struct TaskActions {
             result.formUnion(TaskTreeService.subtreeIDs(of: task.id, tasks: context.store.tasks))
         }
         return context.presentationRouter.present(.taskLocationPicker(TaskLocationPickerPresentation(
-            title: AppStrings.localized("tasks.action.move.title"),
+            title: moveName(of: unique),
             currentDestination: currentDestination,
             excludedTaskIDs: excludedIDs,
             newCategory: newCategory,
@@ -381,16 +381,17 @@ struct TaskActions {
                 destinationName
             )
         }
-        let actionName = if unique.count == 1 {
-            String(format: AppStrings.localized("undo.task.moveFormat"), unique[0].title)
-        } else {
-            String.localizedStringWithFormat(AppStrings.localized("undo.task.moveCountFormat"), unique.count)
-        }
-        context.registerUndo(name: actionName, message: message) {
+        context.registerUndo(name: moveName(of: unique), message: message) {
             try $0.restoreTaskMove(snapshot)
             return true
         }
         return true
+    }
+
+    private static func moveName(of tasks: [TaskNode]) -> String {
+        tasks.count == 1
+            ? String(format: AppStrings.localized("undo.task.moveFormat"), tasks[0].title)
+            : String.localizedStringWithFormat(AppStrings.localized("undo.task.moveCountFormat"), tasks.count)
     }
 
     private static func uniqueTasks(_ tasks: [TaskNode]) -> [TaskNode] {

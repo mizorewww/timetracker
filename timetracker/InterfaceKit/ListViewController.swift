@@ -754,24 +754,20 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         return UICollectionViewDropProposal(operation: .move, intent: isInside ? .insertAtDestinationIndexPath : .unspecified)
     }
 
-    /// The section that takes the dragged row. Above the first row of its own it becomes the first.
+    /// The section that takes the dragged row. Where none does it stays in its own, as the first or the last
+    /// one when the finger is above or below the rows.
     private func dropSection(of session: any UIDropSession, at destination: IndexPath?) -> String? {
         guard let source = session.localDragSession?.items.first?.localObject as? String else { return nil }
         if let target = destination.flatMap({ dataSource.sectionIdentifier(for: $0.section) }), canMoveRows(from: source, to: target) {
             return target
         }
-        if let target = sections[source]?.reorderGroup, let section = index(ofSection: target),
-           let first = collectionView.layoutAttributesForItem(at: IndexPath(item: 0, section: section)),
-           session.location(in: collectionView).y > first.frame.minY
-        {
-            // Below the rows of the one section that takes it.
-            return target
-        }
-        guard let section = index(ofSection: source),
+        if canMoveRows(from: source, to: source) { return source }
+        // Below the rows of the one section that takes it.
+        guard let target = sections[source]?.reorderGroup, let section = index(ofSection: target),
               let first = collectionView.layoutAttributesForItem(at: IndexPath(item: 0, section: section)),
-              session.location(in: collectionView).y < first.frame.minY, canMoveRows(from: source, to: source)
+              session.location(in: collectionView).y > first.frame.minY
         else { return nil }
-        return source
+        return target
     }
 
     /// Where the gap for the dragged row is, among the others. The system tells
@@ -781,7 +777,10 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         let shown = collectionView.visibleCells.compactMap { cell in
             (cell as? RowCell)?.shownRowID.flatMap(rowIDs.firstIndex).map { (index: $0, isAbove: cell.frame.midY <= y) }
         }
-        return shown.filter(\.isAbove).map(\.index).max().map { $0 + 1 } ?? shown.map(\.index).min() ?? 0
+        if let gap = shown.filter(\.isAbove).map(\.index).max().map({ $0 + 1 }) ?? shown.map(\.index).min() { return gap }
+        // All of them are scrolled away.
+        let last = rowIDs.last.flatMap(dataSource.indexPath).flatMap(collectionView.layoutAttributesForItem)
+        return last.map { $0.frame.midY <= y } == true ? rowIDs.count : 0
     }
 
     /// Left to the data source, a row dropped on the edge of a section landed

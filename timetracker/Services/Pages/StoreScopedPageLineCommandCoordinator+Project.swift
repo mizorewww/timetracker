@@ -153,7 +153,6 @@ extension StoreScopedPageLineCommandCoordinator {
                         events.insert(.tasksChanged)
                     }
 
-                    let text = UserText.typed(line.text)
                     if let row = allPageLinesByID[line.id] {
                         let base = row.deletedAt == nil ? prev : nil
                         var changed = false
@@ -176,8 +175,8 @@ extension StoreScopedPageLineCommandCoordinator {
                             changed = true
                         }
 
-                        if base?.text != line.text, row.text != text {
-                            row.text = text
+                        if base?.text != line.text, row.text != line.text {
+                            row.text = line.text
                             changed = true
                         }
 
@@ -195,7 +194,7 @@ extension StoreScopedPageLineCommandCoordinator {
                             id: line.id,
                             dayKey: "",
                             kind: line.kind,
-                            text: text,
+                            text: line.text,
                             sortOrder: line.sortOrder,
                             deviceID: deviceID
                         )

@@ -19,7 +19,9 @@ struct StoreScopedPageLineCommandCoordinator {
         editing: UUID?,
         discarding: Set<UUID> = []
     ) throws -> (events: Set<StoreDomainEvent>, createdTaskIDs: Set<UUID>) {
-        switch page {
+        var new = new
+        for index in new.indices { new[index].text = UserText.typed(new[index].text) }
+        return switch page {
         case let .day(key):
             try saveDay(dayKey: key, from: old, to: new, editing: editing, discarding: discarding)
         case let .project(projectID):
@@ -74,8 +76,7 @@ struct StoreScopedPageLineCommandCoordinator {
                     // Only moved.
                 } else if line.kind != .task {
                     // Keep minutes / reason / completedAt so undo restores them.
-                    let text = UserText.typed(line.text)
-                    if row.taskID != nil || row.text != text { row.text = text; row.dropWhatNoLongerApplies(); changed = true }
+                    if row.taskID != nil || row.text != line.text { row.text = line.text; row.dropWhatNoLongerApplies(); changed = true }
                 } else if let liveTask = try line.taskID.flatMap({ try taskRepo.task(id: $0) }) {
                     if row.taskID != liveTask.id { row.taskID = liveTask.id; changed = true }
                     let rename = try Self.applyTaskLineTitle(

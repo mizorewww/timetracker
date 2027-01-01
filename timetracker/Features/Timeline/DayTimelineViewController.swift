@@ -211,7 +211,9 @@ final class DayTimelineViewController: UIViewController,
         view.addSubview(addButton)
         addButton.snp.makeConstraints {
             $0.size.equalTo(56)
-            $0.trailing.equalTo(view.safeAreaLayoutGuide).inset(16)
+            // Over the hours, where it covers no plan, no record and no checkbox. On the other side the timer bar
+            // would have its stop button at the same place once the tabs grow again.
+            $0.leading.equalTo(view.safeAreaLayoutGuide).inset(4)
             $0.top.equalTo(view.safeAreaLayoutGuide.snp.bottom)
         }
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (vc: Self, _) in

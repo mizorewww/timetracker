@@ -78,7 +78,7 @@ extension TimeTrackerStore {
         return DateInterval(start: start, end: end)
     }
 
-    private func canResume(_ taskID: UUID) -> Bool {
+    func canResume(_ taskID: UUID) -> Bool {
         SwiftDataTimeTrackingRepository.canResume(
             taskID, running: Set(activeSegments.map(\.taskID)), trackable: trackableTaskIDs, recurrence: taskDomainStore.recurrence
         )

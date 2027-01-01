@@ -80,7 +80,7 @@ enum UnfinishedDrafts {
             listedTask = nil
         }
         if let note = stoppedNote {
-            context.feedbackRouter.perform { try store.setSegmentNote(note.id, note: note.text) }
+            context.saveNote(note)
             stoppedNote = nil
         }
         context.feedbackRouter.perform { try store.createTypedTasks() }

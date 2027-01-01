@@ -5,7 +5,7 @@ extension TimeTrackerStore {
     /// Starts with the plan chosen on the Focus page. The task stays the choice
     /// there after the session, whatever is opened meanwhile.
     func startPomodoro(taskID: UUID) throws {
-        finishRecentlyStoppedTimer(saveDraft: true)
+        recentlyStoppedTimer = nil
         let plan = focusPlan
         chooseFocusTask(taskID)
         try performLedgerCommand {
@@ -22,7 +22,7 @@ extension TimeTrackerStore {
     /// Returns false when the run had already left that break.
     @discardableResult
     func resumeActivePomodoroAfterBreak(phase: PomodoroPhaseToken) throws -> Bool {
-        finishRecentlyStoppedTimer(saveDraft: true)
+        recentlyStoppedTimer = nil
         return try performLedgerCommand {
             try StoreScopedPomodoroCommandCoordinator(session: $0).resume(phase: phase)
         }.segmentID != nil

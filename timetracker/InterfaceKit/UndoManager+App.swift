@@ -273,6 +273,15 @@ extension SceneContext {
         return true
     }
 
+    /// Writes what was typed for a record to that one, as a step to undo.
+    func saveNote(_ typed: UnfinishedDrafts.Note) {
+        let title = store.ledgerDomainStore.segment(for: typed.id).map(store.displayTitle) ?? ""
+        performRecordChange(name: String(format: AppStrings.localized("undo.record.noteFormat"), title)) { store in
+            // A timer that went on outside has a new record.
+            try store.setSegmentNote(store.timeRepository?.currentSegmentID(typed.id) ?? typed.id, note: typed.text)
+        }
+    }
+
     /// Checks something off, or on again. The message is made after that. Undo writes back the exact prior times
     /// without registering redo.
     @discardableResult

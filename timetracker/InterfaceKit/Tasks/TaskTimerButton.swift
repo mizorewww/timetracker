@@ -101,6 +101,8 @@ extension SceneContext {
         alongside: Bool = false,
         onStart: @escaping () -> Void = {}
     ) {
+        // A timer that goes on takes the note of its record along.
+        undoManager?.endTyping()
         let stopped = runningTitles(besides: taskID)
         let didStart = feedbackRouter.perform {
             if let task = store.task(for: taskID) {

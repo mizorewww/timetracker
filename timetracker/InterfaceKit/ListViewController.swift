@@ -296,8 +296,15 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
     func revealRow(_ id: String) {
         updatePropertiesIfNeeded()
         collectionView.layoutIfNeeded()
-        guard let frame = dataSource.indexPath(for: id).flatMap(collectionView.layoutAttributesForItem)?.frame else { return }
-        collectionView.scrollRectToVisible(frame, animated: true)
+        func frame() -> CGRect? { dataSource.indexPath(for: id).flatMap(collectionView.layoutAttributesForItem)?.frame }
+        guard let guess = frame() else { return }
+        // It has its height only once it has been on the screen.
+        let offset = collectionView.contentOffset
+        collectionView.scrollRectToVisible(guess, animated: false)
+        collectionView.layoutIfNeeded()
+        let measured = frame() ?? guess
+        collectionView.contentOffset = offset
+        collectionView.scrollRectToVisible(measured, animated: true)
     }
 
     /// Brings a section to the top, header first, as far as there is content below.

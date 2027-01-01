@@ -191,7 +191,7 @@ actor CommittedMutationSystemSurfaceMaterializer {
             generatedAt: now,
             activeTimers: timers,
             board: board,
-            recentTasks: frames.filter { $0.from >= now }.flatMap(\.taskIDs)
+            recentTasks: frames.flatMap(\.taskIDs)
                 .filter { suggested.insert($0).inserted }
                 .compactMap { availableTaskByID[$0] }
                 .map { WidgetRecentTaskSnapshot(task: $0, parentPath: tree.taskParentPathByID[$0.id]) },

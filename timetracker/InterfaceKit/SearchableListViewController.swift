@@ -16,6 +16,8 @@ class SearchableListViewController: ListViewController, UISearchResultsUpdating 
     override func updateProperties() {
         super.updateProperties()
         // A low screen has room for the field beside the title, and too little for a bar above the rows.
+        // A field that moves while it is used loses its text.
+        guard search.isActive == false else { return }
         navigationItem.searchBarPlacementAllowsToolbarIntegration = traitCollection.verticalSizeClass != .compact
     }
 

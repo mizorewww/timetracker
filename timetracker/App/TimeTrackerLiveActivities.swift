@@ -106,10 +106,7 @@ final class LiveActivityCoordinator {
         guard case let .active(timer) = projection else {
             var stopped: LiveActivityTimer?
             if case let .stopped(timer) = projection { stopped = timer }
-            // One that already shows it goes when it was told to.
-            for activity in activities
-                where stopped == nil || activity.activityState != .ended || activity.content.state.segmentID != stopped?.segmentID
-            {
+            for activity in activities {
                 await activity.end(
                     stopped.map { ActivityContent(state: $0, staleDate: nil) },
                     dismissalPolicy: stopped?.board.map { .after($0.undoEndsAt) } ?? .immediate

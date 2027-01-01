@@ -86,7 +86,7 @@ nonisolated struct TimerUndo: Codable, Hashable, Sendable {
 /// A timer in one of the two slots, and once stopped until another timer needs the slot.
 nonisolated struct TimerSlot: Codable, Hashable, Identifiable, Sendable {
     /// For how long after a change what can be tapped now stays off where something else was.
-    /// A picture from before was seen for 4 seconds at most in the Live Activity, and for 11 in the widget.
+    /// A picture from before was seen for 5 seconds at most in the Live Activity, and for 11 in the widget.
     static let hold: TimeInterval = 15
     static let count = 2
 

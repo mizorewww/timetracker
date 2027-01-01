@@ -177,9 +177,11 @@ extension UIBarButtonItem {
         )
     }
 
-    /// Holding the button says what it takes back. Nil turns it off.
+    /// Holding the button says what it takes back. Nil dims it. It still takes the tap: from a disabled one
+    /// that would go to the bar, which scrolls the page to the top.
     func showUndo(_ title: String?) {
-        isEnabled = title != nil
+        tintColor = title == nil ? .tertiaryLabel : nil
+        accessibilityTraits = title == nil ? [.button, .notEnabled] : .button
         // Empty instead of none: a first menu makes the bar build the button anew, without the value.
         menu = UIMenu(children: title.map { title in
             [UIAction(title: title, image: image) { [weak self] _ in self?.primaryAction?.performWithSender(nil, target: nil) }]

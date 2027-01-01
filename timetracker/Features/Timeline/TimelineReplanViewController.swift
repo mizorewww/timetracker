@@ -20,7 +20,12 @@ final class TimelineReplanViewController: ListViewController {
         if currentIndex < items.count - 1 { advance() } else { dismiss(animated: true) }
     })
 
-    private lazy var undoBarItem = UIBarButtonItem.undo { [weak self] in self?.actions.context.undoManager?.undo() }
+    private lazy var undoBarItem = UIBarButtonItem.undo { [weak self] in
+        if self?.canUndo == true { self?.actions.context.undoManager?.undo() }
+    }
+
+    /// Only what was done in here.
+    private var canUndo: Bool { currentIndex > 0 || outcome != nil }
 
     init(actions: TimelinePlanActions, lines: [PageLine], displayedDay: Date) {
         self.actions = actions
@@ -60,7 +65,7 @@ final class TimelineReplanViewController: ListViewController {
 
     override func makeSections() -> [ListSection] {
         // Only what was done in here.
-        undoBarItem.showUndo(currentIndex > 0 || outcome != nil ? actions.context.undoManager?.undoTitle : nil)
+        undoBarItem.showUndo(canUndo ? actions.context.undoManager?.undoTitle : nil)
         let hasItem = items.indices.contains(currentIndex)
         skipBarItem.isEnabled = hasItem && outcome == nil
         nextBarItem.isEnabled = hasItem == false || outcome != nil

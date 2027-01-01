@@ -89,14 +89,15 @@ final class PomodoroViewController: ListViewController {
                     color: .secondaryLabel
                 ))
             }
+            let resumeTitle = AppStrings.localized(isBreakOver ? "pomodoro.startNextFocus" : "pomodoro.skipBreak")
             rows.append(.prominentButton(
                 id: "resume",
-                title: AppStrings.localized(isBreakOver ? "pomodoro.startNextFocus" : "pomodoro.skipBreak"),
+                title: resumeTitle,
                 symbol: isBreakOver ? "play.fill" : "forward.fill",
                 isEnabled: canResume,
                 hint: AppStrings.localized(isBreakOver ? "pomodoro.startNextFocus.hint" : "pomodoro.skipBreak.hint")
             ) { [context] in
-                context.feedbackRouter.perform { try store.resumeActivePomodoroAfterBreak(phase: phase) }
+                context.startNextRound(of: run, name: resumeTitle)
             })
         }
         return ListSection(id: "active", rows: rows)

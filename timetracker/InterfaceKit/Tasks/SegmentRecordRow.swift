@@ -75,6 +75,8 @@ extension ListRow {
             openTask: openTask
         )
         row.menuButtonTitle = context.store.taskDisplay(for: segment.taskID).title
+        // One that is missed by a finger opens the menu of the next.
+        row.menuTitle = context.store.recordName(SegmentEditorDraftBaseline(segment: segment))
         return row
     }
 
@@ -120,12 +122,7 @@ extension ListRow {
                 }
                 let taskTitle = store.ledgerDomainStore.segment(for: segmentID).map(store.displayTitle(for:))
                     ?? store.taskDisplay(for: taskID).title
-                let impact = SegmentDeletionImpact(baseline: baseline)
-                presenter?.confirm(
-                    title: impact.confirmationTitle,
-                    message: impact.confirmationMessage,
-                    actionTitle: impact.confirmationActionTitle
-                ) {
+                presenter?.confirmDeletion(of: baseline, in: store) {
                     let name = String(format: AppStrings.localized("undo.record.deletedFormat"), taskTitle)
                     let toastMessage = String(format: AppStrings.localized("undo.record.deletedToastFormat"), taskTitle)
                     context.performRecordChange(name: name, about: day, toastMessage: toastMessage) {

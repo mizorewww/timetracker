@@ -63,8 +63,7 @@ nonisolated struct TaskEditorDraft: Codable, Equatable, Sendable {
     }
 }
 
-struct ManualTimeDraft: Identifiable, Equatable {
-    let id = UUID()
+struct ManualTimeDraft: Codable, Equatable {
     var taskID: UUID?
     var startedAt: Date
     var endedAt: Date
@@ -78,7 +77,7 @@ struct ManualTimeDraft: Identifiable, Equatable {
     }
 }
 
-nonisolated struct SegmentEditorDraftBaseline: Hashable, Sendable {
+nonisolated struct SegmentEditorDraftBaseline: Codable, Hashable, Sendable {
     let segmentID: UUID
     let sessionID: UUID
     let taskID: UUID
@@ -111,8 +110,7 @@ nonisolated struct SegmentEditorDraftBaseline: Hashable, Sendable {
     }
 }
 
-struct SegmentEditorDraft: Identifiable, Equatable {
-    let id = UUID()
+struct SegmentEditorDraft: Codable, Equatable {
     let segmentID: UUID
     var taskID: UUID?
     var startedAt: Date

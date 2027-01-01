@@ -180,10 +180,11 @@ extension UIBarButtonItem {
     /// Holding the button says what it takes back. Nil turns it off.
     func showUndo(_ title: String?) {
         isEnabled = title != nil
+        // Empty instead of none: a first menu makes the bar build the button anew, without the value.
+        menu = UIMenu(children: title.map { title in
+            [UIAction(title: title, image: image) { [weak self] _ in self?.primaryAction?.performWithSender(nil, target: nil) }]
+        } ?? [])
         accessibilityValue = title
-        menu = title.map { title in
-            UIMenu(children: [UIAction(title: title, image: image) { [weak self] _ in self?.primaryAction?.performWithSender(nil, target: nil) }])
-        }
     }
 }
 

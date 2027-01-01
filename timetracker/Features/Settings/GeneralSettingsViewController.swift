@@ -154,6 +154,7 @@ final class GeneralSettingsViewController: SettingsPageViewController {
                 onChange: { [weak self] text in
                     self?.titleDrafts[event.id] = text
                     self?.reload()
+                    self?.saveTypingSoon()
                 },
                 onEndEditing: { [weak self] in
                     guard let self else { return }
@@ -195,7 +196,7 @@ final class GeneralSettingsViewController: SettingsPageViewController {
         scrollToRow("\(added.id.uuidString).delete", at: [])
     }
 
-    override func saveDrafts() {
+    override func saveTyping() {
         // The field keeps what was typed, a space at the end included.
         for event in store.countdownEvents { _ = saveTitle(of: event) }
     }

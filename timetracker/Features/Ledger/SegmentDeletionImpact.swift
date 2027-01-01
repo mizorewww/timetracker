@@ -1,4 +1,4 @@
-import Foundation
+import UIKit
 
 enum SegmentDeletionImpact: Equatable {
     case historicalRecord
@@ -49,5 +49,33 @@ enum SegmentDeletionImpact: Equatable {
             "segment.delete.action.focus"
         }
         return AppStrings.localized(key)
+    }
+}
+
+extension UIViewController {
+    /// The one question before a time record is deleted. It says which one.
+    func confirmDeletion(of baseline: SegmentEditorDraftBaseline, in store: TimeTrackerStore, action: @escaping () -> Void) {
+        let impact = SegmentDeletionImpact(baseline: baseline)
+        confirm(
+            title: impact.confirmationTitle,
+            message: "\(store.recordName(baseline))\n\(impact.confirmationMessage)",
+            actionTitle: impact.confirmationActionTitle,
+            action: action
+        )
+    }
+}
+
+extension TimeTrackerStore {
+    /// The task of a time record, and from when to when it goes, with the day unless that is today.
+    func recordName(_ record: SegmentEditorDraftBaseline) -> String {
+        let title = ledgerDomainStore.segment(for: record.segmentID).map(displayTitle(for:)) ?? taskDisplay(for: record.taskID).title
+        let calendar = Calendar.current
+        let start = calendar.isDateInToday(record.startedAt)
+            ? TimeDisplayFormatter.hourMinute(record.startedAt) : TimeDisplayFormatter.monthDayHourMinute(record.startedAt)
+        let end = record.endedAt.map {
+            calendar.isDate($0, inSameDayAs: record.startedAt)
+                ? TimeDisplayFormatter.hourMinute($0) : TimeDisplayFormatter.monthDayHourMinute($0)
+        }
+        return "\(title) · \(start)–\(end ?? AppStrings.localized("common.now"))"
     }
 }

@@ -3,14 +3,14 @@ import UIKit
 
 /// Sheet for creating, editing, or scheduling a timeline block.
 final class TimelineBlockEditorViewController: EditorViewController {
-    enum Mode {
+    enum Mode: Codable {
         /// Without a start it is the first free time from that day on.
         case create(day: Date, startsAt: Date?, defaultMinutes: Int, preselectedTaskID: UUID? = nil)
         case editLine(lineID: UUID, displayedDay: Date, suggestsFreeSlot: Bool = false)
         case scheduleInbox(itemID: UUID, day: Date)
     }
 
-    private struct Draft: Equatable {
+    struct Draft: Codable, Equatable {
         var title = ""
         var selectedTaskID: UUID?
         var day: Date
@@ -47,7 +47,7 @@ final class TimelineBlockEditorViewController: EditorViewController {
     private var editedLine: PageLine? { if case let .editLine(id, _, _) = mode { store.pageLine(id: id) } else { nil } }
     private var trimmedTitle: String { UserText.singleLine(draft.title) }
 
-    init(actions: TimelinePlanActions, mode: Mode, onUndone: (() -> Void)? = nil, onCommitted: (() -> Void)? = nil) {
+    init(actions: TimelinePlanActions, mode: Mode, unfinished: (edited: Draft, from: Draft)? = nil, onUndone: (() -> Void)? = nil, onCommitted: (() -> Void)? = nil) {
         self.actions = actions
         self.mode = mode
         self.onUndone = onUndone
@@ -77,8 +77,13 @@ final class TimelineBlockEditorViewController: EditorViewController {
             let slot = actions.firstFreeSlot(on: day, durationMinutes: TimelineDateMath.defaultBlockMinutes)
             draft = Draft(title: store.inboxItems.first { $0.id == itemID }?.title ?? "", day: slot.day, hasStartTime: true, startTime: slot.startsAt, durationMinutes: TimelineDateMath.defaultBlockMinutes)
         }
-        initialDraft = draft
-        isTodayFull = askedDay.map(cal.isDateInToday) == true && !cal.isDateInToday(draft.day)
+        initialDraft = unfinished?.from ?? draft
+        if let edited = unfinished?.edited {
+            draft = edited
+            userEditedDuration = edited.durationMinutes != initialDraft.durationMinutes
+            if edited.selectedTaskID.flatMap(store.task(for:)) == nil { draft.selectedTaskID = nil }
+        }
+        isTodayFull = askedDay.map(cal.isDateInToday) == true && !cal.isDateInToday(initialDraft.day)
         super.init()
         title = AppStrings.localized(titleKey)
     }
@@ -105,6 +110,8 @@ final class TimelineBlockEditorViewController: EditorViewController {
     }
 
     override var hasUnsavedChanges: Bool { draft != initialDraft }
+
+    override var unfinishedForm: UnfinishedDrafts.Form? { .plan(draft, from: initialDraft, mode: mode) }
 
     override var canSave: Bool {
         guard draft.durationMinutes >= 1, !isPastViolation else { return false }
@@ -205,7 +212,9 @@ final class TimelineBlockEditorViewController: EditorViewController {
             }
         }
 
-        if let dueAt = (editedLine.flatMap(store.workTask) ?? draft.selectedTaskID.flatMap(store.task(for:))).flatMap(store.dueDate) {
+        if let dueAt = (editedLine.flatMap(store.workTask) ?? draft.selectedTaskID.flatMap(store.task(for:))).flatMap({
+            store.dueDate(of: $0, on: TaskRecurrenceDayKey.value(for: draft.day, timeZone: .current))
+        }) {
             let end = resolvedStart?.addingTimeInterval(TimeInterval(draft.durationMinutes * 60))
             let isLate = TimelineLinePresentation.Due(dueAt, on: draft.day, plannedEnd: end).isLate
             timeRows.append(.message(id: "due", text: TaskAttributeFormatter.dueText(date: dueAt), symbol: "flag", color: isLate ? .systemRed : .secondaryLabel))

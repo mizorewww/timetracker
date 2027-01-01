@@ -225,52 +225,7 @@ struct StoreScopedTimerCommandCoordinator {
 
         switch change {
         case .start:
-            let continued = try ledger.time.stoppedTimer(continuedBy: target)
-            let switchTime = continued == nil ? target.startedAt : target.createdAt
-            let inheritedEnd = target.endedAt
-            let runningAtT = try ledger.time.readableSegments(ledger.time.segmentsRunning(at: ledger.now))
-            var runningTaskIDs = Set(runningAtT.filter { $0.id != target.id }.map(\.taskID))
-            // What the switch ended goes on, and takes the time back, whether or
-            // not its task could be started now. All of it, or nothing is undone.
-            let endedAtSwitch = try ledger.time.segmentsEnded(at: switchTime).filter {
-                $0.id != target.id && $0.source != .manual && !runningTaskIDs.contains($0.taskID)
-            }
-            for previous in endedAtSwitch { try requireTask(of: previous, in: ledger) }
-            if endedAtSwitch.isEmpty { try requireShort(switchTime, of: target, since: switchTime, in: ledger) }
-
-            if let continued {
-                // It ran before: only what came after the stop is taken back.
-                ledger.note(target)
-                target.endedAt = continued.endedAt
-                // `createdAt` after the stop is what marks a restart, and there is none any more.
-                target.createdAt = continued.createdAt
-                target.markMutated(at: ledger.now, deviceID: ledger.time.deviceID)
-                ledger.note(target)
-                if let session = try ledger.time.session(id: target.sessionID) {
-                    try ledger.time.updateEnd(of: session, from: ledger.time.segments(sessionIDs: [session.id]))
-                }
-            } else {
-                try StoreScopedSegmentCommandCoordinator.delete([target], in: ledger)
-            }
-
-            var pendingSegmentID = replacementID
-            var resumedID: UUID?
-            for previous in endedAtSwitch where runningTaskIDs.contains(previous.taskID) == false {
-                let id = try resumeSegment(
-                    previous,
-                    replacementID: pendingSegmentID,
-                    endedAt: inheritedEnd,
-                    in: ledger
-                )
-                // A focus ends at its deadline, and what came after it would be lost.
-                for run in try ledger.pomodoro.openRuns(sessionID: previous.sessionID) {
-                    if let deadline = run.phaseDeadline { try requireShort(deadline, of: target, since: switchTime, in: ledger) }
-                }
-                runningTaskIDs.insert(previous.taskID)
-                pendingSegmentID = nil
-                resumedID = resumedID ?? id
-            }
-            return resumedID
+            return try undoStart(of: target, replacementID: replacementID, in: ledger)
 
         case .stop:
             return try resumeSegment(
@@ -280,6 +235,56 @@ struct StoreScopedTimerCommandCoordinator {
                 in: ledger
             )
         }
+    }
+
+    /// Deletes what the timer recorded, and lets go on what its start ended.
+    static func undoStart(of target: TimeSegment, replacementID: UUID? = nil, in ledger: LedgerTransaction) throws -> UUID? {
+        let continued = try ledger.time.stoppedTimer(continuedBy: target)
+        let switchTime = continued == nil ? target.startedAt : target.createdAt
+        let inheritedEnd = target.endedAt
+        let runningAtT = try ledger.time.readableSegments(ledger.time.segmentsRunning(at: ledger.now))
+        var runningTaskIDs = Set(runningAtT.filter { $0.id != target.id }.map(\.taskID))
+        // What the switch ended goes on, and takes the time back, whether or
+        // not its task could be started now. All of it, or nothing is undone.
+        let endedAtSwitch = try ledger.time.segmentsEnded(at: switchTime).filter {
+            $0.id != target.id && $0.source != .manual && !runningTaskIDs.contains($0.taskID)
+        }
+        for previous in endedAtSwitch { try requireTask(of: previous, in: ledger) }
+        if endedAtSwitch.isEmpty { try requireShort(switchTime, of: target, since: switchTime, in: ledger) }
+
+        if let continued {
+            // It ran before: only what came after the stop is taken back.
+            ledger.note(target)
+            target.endedAt = continued.endedAt
+            // `createdAt` after the stop is what marks a restart, and there is none any more.
+            target.createdAt = continued.createdAt
+            target.markMutated(at: ledger.now, deviceID: ledger.time.deviceID)
+            ledger.note(target)
+            if let session = try ledger.time.session(id: target.sessionID) {
+                try ledger.time.updateEnd(of: session, from: ledger.time.segments(sessionIDs: [session.id]))
+            }
+        } else {
+            try StoreScopedSegmentCommandCoordinator.delete([target], in: ledger)
+        }
+
+        var pendingSegmentID = replacementID
+        var resumedID: UUID?
+        for previous in endedAtSwitch where runningTaskIDs.contains(previous.taskID) == false {
+            let id = try resumeSegment(
+                previous,
+                replacementID: pendingSegmentID,
+                endedAt: inheritedEnd,
+                in: ledger
+            )
+            // A focus ends at its deadline, and what came after it would be lost.
+            for run in try ledger.pomodoro.openRuns(sessionID: previous.sessionID) {
+                if let deadline = run.phaseDeadline { try requireShort(deadline, of: target, since: switchTime, in: ledger) }
+            }
+            runningTaskIDs.insert(previous.taskID)
+            pendingSegmentID = nil
+            resumedID = resumedID ?? id
+        }
+        return resumedID
     }
 
     /// The time of `segment` that no other record would keep, from `lost` on, is deleted only while it is short.

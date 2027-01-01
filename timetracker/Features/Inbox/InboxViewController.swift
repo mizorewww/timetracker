@@ -26,19 +26,15 @@ final class InboxViewController: ListViewController {
         blankView.backgroundColor = Theme.background
         blankView.addGestureRecognizer(UITapGestureRecognizer(target: view, action: #selector(UIView.endEditing)))
         collectionView.backgroundView = blankView
-        NotificationCenter.default.addObserver(
-            self, selector: #selector(saveTypedTitle), name: UIApplication.willResignActiveNotification, object: nil
-        )
     }
 
-    /// The app may not come back to end the editing.
-    @objc private func saveTypedTitle() {
+    override func saveTyping() {
         for cell in collectionView.visibleCells { cell.firstDescendant(ChecklistRowView.self)?.saveTypedTitle() }
     }
 
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
-        saveTypedTitle()
+        saveTyping()
         finishedPlaces.settle()
         reload()
     }
@@ -124,6 +120,7 @@ final class InboxViewController: ListViewController {
                 context.feedbackRouter.perform { try context.store.updateInboxItemTitle(current, title: title) }
             },
             onToggle: { [weak self] in self?.toggle(item) },
+            onType: { [weak self] _ in self?.saveTypingSoon() },
             onEndEditing: { [weak self] in self?.finishRenaming(itemID) }
         )
         let menu = menuActions(for: item)

@@ -43,12 +43,14 @@ final class SceneCoordinator {
     @objc private func saveBeforeTermination() {
         // Every field saves when it ends, in a sheet as well.
         rootViewController.viewIfLoaded?.window?.endEditing(true)
+        context.store.finishRecentlyStoppedTimer(saveDraft: true)
         handleDidEnterBackground()
         context.presentationRouter.saveOpenTaskDetail()
     }
 
     @objc private func handleDidEnterBackground() {
-        context.store.finishRecentlyStoppedTimer(saveDraft: true)
+        // A note that is being typed goes on after the app comes back.
+        if context.store.recentlyStoppedDraftNote == nil { context.store.finishRecentlyStoppedTimer(saveDraft: false) }
         context.timerHistory.changedAt = Date()
     }
 
@@ -63,7 +65,7 @@ final class SceneCoordinator {
         rootViewController.showContent()
         guard AppCloudSync.allowsUserWrites else { return }
         let router = context.presentationRouter
-        router.presentUnfinishedNewTask(using: context.store)
+        UnfinishedDrafts.resume(in: context)
         sheetTask = Task { [weak self] in
             // A link that must wait for an open sheet runs when it closes.
             for await sheetID in Observations({ router.sheet?.id }) where sheetID == nil {

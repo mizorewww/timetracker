@@ -159,8 +159,7 @@ final class ChecklistRowView: UIStackView, UIGestureRecognizerDelegate {
         trailing.alignment = .top
         for view in [completionButton, titleContainer, trailing] { addArrangedSubview(view) }
         titleView.onChange = { [weak self] in
-            // What an input method still composes is no title yet.
-            if self?.titleView.markedTextRange == nil { self?.content?.onType?($0) }
+            self?.content?.onType?($0)
             self?.updateTrailing(isEditing: true)
         }
         titleView.onEndEditing = { [weak self] in self?.commit() }

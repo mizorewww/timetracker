@@ -69,12 +69,30 @@ final class TimeTrackerStore {
     /// In-memory post-stop prompt shown in `TimerBarView` right after a local stop.
     var recentlyStoppedTimer: RecentlyStoppedTimer?
     /// Nil until a note is typed for it.
-    @ObservationIgnored var recentlyStoppedDraftNote: String?
+    @ObservationIgnored var recentlyStoppedDraftNote: String? {
+        didSet {
+            UnfinishedDrafts.stoppedNote = recentlyStoppedDraftNote.flatMap { text in
+                recentlyStoppedTimer.map { .init(id: $0.segmentID, text: text) }
+            }
+        }
+    }
+
     var selectedTaskID: UUID?
     /// The task chosen on the Focus page, which the menu command uses too. An
     /// earlier day of a daily task was meant as such; any other day moves on.
-    var chosenFocusTask: (taskID: UUID, isEarlierDay: Bool)?
-    var chosenFocusPlanID: UUID?
+    var chosenFocusTask: FocusTaskChoice? = AppDefaults.value("focus.task") {
+        didSet { AppDefaults.keep(chosenFocusTask, "focus.task") }
+    }
+
+    var chosenFocusPlanID: UUID? = AppDefaults.value("focus.plan") {
+        didSet { AppDefaults.keep(chosenFocusPlanID, "focus.plan") }
+    }
+
+    struct FocusTaskChoice: Codable {
+        let taskID: UUID
+        let isEarlierDay: Bool
+    }
+
     /// The task made last, which lists of tasks open and scroll to.
     var createdTaskID: UUID?
     var desktopDestination: DesktopDestination = .today

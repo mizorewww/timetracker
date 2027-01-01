@@ -50,4 +50,12 @@ nonisolated enum AppDefaults {
         suite.removePersistentDomain(forName: testSuiteName)
         return suite
     }()
+
+    static func value<Value: Decodable>(_ key: String) -> Value? {
+        shared.data(forKey: key).flatMap { try? JSONDecoder().decode(Value.self, from: $0) }
+    }
+
+    static func keep(_ value: (some Encodable)?, _ key: String) {
+        shared.set(value.flatMap { try? JSONEncoder().encode($0) }, forKey: key)
+    }
 }

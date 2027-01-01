@@ -181,6 +181,23 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         }
         setContentScrollView(collectionView)
         showBottomBar()
+        NotificationCenter.default.addObserver(self, selector: #selector(saveTyping), name: UIApplication.willResignActiveNotification, object: nil)
+    }
+
+    // MARK: - Typing
+
+    var pendingSave: Task<Void, Never>?
+
+    /// Saves what is being typed and leaves the caret where it is: the app may not come back to end the typing.
+    @objc func saveTyping() {}
+
+    /// Once the typing pauses.
+    func saveTypingSoon() {
+        pendingSave?.cancel()
+        pendingSave = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(350))
+            if !Task.isCancelled { self?.saveTyping() }
+        }
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -524,7 +541,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
             accessories.append(.customView(configuration: .init(customView: cell.chevron, placement: .trailing())))
         }
         if let title = row.menuButtonTitle {
-            cell.menuButton.menu = RowAction.menu(row.menu)
+            cell.menuButton.menu = RowAction.menu(row.menu, title: row.menuTitle)
             cell.menuButton.accessibilityLabel = "\(AppStrings.localized("common.more")), \(title)"
             accessories.append(.customView(configuration: .init(
                 customView: cell.menuButton, placement: .trailing(), reservedLayoutWidth: .custom(28)
@@ -670,7 +687,8 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
     /// Rows stay in their section, or in one of the same group.
     private func canMoveRows(from source: String, to destination: String) -> Bool {
         source == destination
-            || sections[source]?.reorderGroup != nil && sections[source]?.reorderGroup == sections[destination]?.reorderGroup
+            ? sections[source]?.onReorder != nil
+            : sections[source]?.reorderGroup.map { $0 == destination || $0 == sections[destination]?.reorderGroup } == true
     }
 
     func collectionView(
@@ -735,9 +753,16 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         if let target = destination.flatMap({ dataSource.sectionIdentifier(for: $0.section) }), canMoveRows(from: source, to: target) {
             return target
         }
+        if let target = sections[source]?.reorderGroup, let section = index(ofSection: target),
+           let first = collectionView.layoutAttributesForItem(at: IndexPath(item: 0, section: section)),
+           session.location(in: collectionView).y > first.frame.minY
+        {
+            // Below the rows of the one section that takes it.
+            return target
+        }
         guard let section = index(ofSection: source),
               let first = collectionView.layoutAttributesForItem(at: IndexPath(item: 0, section: section)),
-              session.location(in: collectionView).y < first.frame.minY
+              session.location(in: collectionView).y < first.frame.minY, canMoveRows(from: source, to: source)
         else { return nil }
         return source
     }
@@ -783,7 +808,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
 
     /// Dragging for VoiceOver.
     private func reorderingActions(rowID: String) -> [UIAccessibilityCustomAction] {
-        guard canReorder(rowID) else { return [] }
+        guard canReorder(rowID), section(ofRow: rowID)?.onReorder != nil else { return [] }
         return [("list.moveUp", -1), ("list.moveDown", 1)].map { key, offset in
             UIAccessibilityCustomAction(name: AppStrings.localized(key)) { [weak self] _ in
                 self?.move(rowID, by: offset) ?? false
@@ -816,7 +841,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
     private func canReorder(_ id: String) -> Bool {
         collectionView.isEditing == false
             && rows[id]?.isReorderable == true
-            && section(ofRow: id)?.onReorder != nil
+            && section(ofRow: id).map { $0.onReorder != nil || $0.reorderGroup != nil } == true
     }
 
     // MARK: - UICollectionViewDelegate
@@ -936,7 +961,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         let opensOnTouch = canReorder(id) == false && row.contextMenu.contains { $0.group == .timer } == false
         guard row.contextMenu.isEmpty == false, isTouch == false || opensOnTouch else { return nil }
         return UIContextMenuConfiguration(identifier: id as NSString, previewProvider: nil) { [weak self] _ in
-            self?.rows[id].flatMap { RowAction.menu($0.contextMenu) }
+            self?.rows[id].flatMap { RowAction.menu($0.contextMenu, title: $0.menuTitle) }
         }
     }
 

@@ -9,6 +9,8 @@ final class TaskLineRowView: UIView {
         let title: String
         /// Nil where there is nothing to tick yet.
         let isCompleted: Bool?
+        /// Not on a day that was skipped.
+        var canComplete = true
         let colorHex: String
         let detail: String
         var isLate = false
@@ -91,6 +93,8 @@ final class TaskLineRowView: UIView {
         }
         for view in [textStack, noteStack, insertButton, timerButton] { row.addArrangedSubview(view) }
         row.alignment = .top
+        // A finger that misses one of them does not get the other.
+        row.setCustomSpacing(20, after: insertButton)
         addSubview(completionButton)
         addSubview(row)
 
@@ -127,6 +131,7 @@ final class TaskLineRowView: UIView {
 
         completionButton.configure(
             isCompleted: content.isCompleted == true,
+            isAvailable: content.canComplete,
             colorHex: content.colorHex,
             animated: isSame && window != nil
         )

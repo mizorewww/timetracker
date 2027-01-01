@@ -45,6 +45,24 @@ class EditorViewController: ListViewController, UIAdaptivePresentationController
     override func updateProperties() {
         super.updateProperties()
         saveItem.isEnabled = canSave
+        let form = hasUnsavedChanges && isLeaving == false ? unfinishedForm : nil
+        guard form != nil || isKept else { return }
+        isKept = form != nil
+        UnfinishedDrafts.form = form
+    }
+
+    /// The form as it stands, for when the app is ended before it is saved or thrown away.
+    var unfinishedForm: UnfinishedDrafts.Form? {
+        nil
+    }
+
+    private var isKept = false
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        guard isLeaving, isKept else { return }
+        isKept = false
+        UnfinishedDrafts.form = nil
     }
 
     // MARK: - Return

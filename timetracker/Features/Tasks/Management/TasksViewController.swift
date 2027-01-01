@@ -386,6 +386,9 @@ final class TasksViewController: SearchableListViewController {
                     view.onReturn = { title in
                         self?.handleInlineReturn(title: title, sectionID: sectionID, categoryID: categoryID) ?? false
                     }
+                    view.onType = { title in
+                        UnfinishedDrafts.listedTask = title.isEmpty ? nil : Self.newTask(title, in: categoryID)
+                    }
                     view.onEndEditing = { title in
                         self?.handleInlineEndEditing(title: title, sectionID: sectionID, categoryID: categoryID)
                     }
@@ -412,14 +415,14 @@ final class TasksViewController: SearchableListViewController {
         let segment = store.activeSegment(for: actionTask.id)
         let completedText = actionTask.completedAt.map { TaskAttributeFormatter.completedDateText($0) }
 
-        let now = Date()
+        let now = Date(), dueAt = store.dueDate(of: actionTask)
         // Only a start day still ahead matters here.
         let startDayKey = displayTask.startDayKey.flatMap { $0 > TaskAttributeFormatter.todayDayKey(now: now) ? $0 : nil }
         let detail = actionTask.isCompleted ? openDetails[rowID] ?? "" : ([
             showsParentPath ? identity.parentPath : nil,
         ] + TaskAttributeFormatter.goalTexts(of: displayTask, actionTask: actionTask, in: store) + [
             TaskAttributeFormatter.startDayText(dayKey: startDayKey, now: now),
-            displayTask.dueAt.map { TaskAttributeFormatter.dueText(date: $0, now: now) },
+            dueAt.map { TaskAttributeFormatter.dueText(date: $0, now: now) },
             TaskAttributeFormatter.plannedText(starts: plannedLines[displayTask.id]?.compactMap(\.startsAt) ?? [], now: now),
         ]).compactMap(\.self).joined(separator: " · ")
         openDetails[rowID] = detail
@@ -427,9 +430,10 @@ final class TasksViewController: SearchableListViewController {
             taskID: displayTask.id,
             title: identity.title,
             isCompleted: actionTask.isCompleted,
+            canComplete: store.isSkipped(actionTask) == false,
             colorHex: identity.visual.colorHex,
             detail: detail,
-            isLate: actionTask.isCompleted == false && store.isSkipped(actionTask) == false && displayTask.dueAt.map { TaskAttributeFormatter.isDueOverdue($0, now: now) } == true,
+            isLate: actionTask.isCompleted == false && store.isSkipped(actionTask) == false && dueAt.map { TaskAttributeFormatter.isDueOverdue($0, now: now) } == true,
             note: segment == nil ? completedText ?? subtasks?.label : nil,
             spokenNote: completedText.map { String(format: AppStrings.localized("tasks.completedOnFormat"), $0) } ?? subtasks?.spokenLabel,
             hasRunningSubtask: segment == nil && store.hasActiveTimer(inTaskSubtree: displayTask.id),
@@ -507,16 +511,20 @@ final class TasksViewController: SearchableListViewController {
     }
 
     private func createInlineProject(title: String, categoryID: UUID?) -> Bool {
-        let initial = TaskEditorDraft(parentID: nil, categoryID: categoryID)
-        var draft = initial
-        draft.title = title
         guard let createdID = context.feedbackRouter.perform({
-            try store.saveTaskDraft(draft, from: initial, selectsSavedTask: false).taskID
+            try store.saveTaskDraft(Self.newTask(title, in: categoryID), from: Self.newTask("", in: categoryID), selectsSavedTask: false).taskID
         }) else {
             return false
         }
+        UnfinishedDrafts.listedTask = nil
         context.recordTaskCreation(taskID: createdID)
         return true
+    }
+
+    private static func newTask(_ title: String, in categoryID: UUID?) -> TaskEditorDraft {
+        var draft = TaskEditorDraft(parentID: nil, categoryID: categoryID)
+        draft.title = title
+        return draft
     }
 
     // MARK: - Navigation & Category Menus

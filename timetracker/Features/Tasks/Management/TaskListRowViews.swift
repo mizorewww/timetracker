@@ -59,7 +59,7 @@ final class ProjectCategoryHeaderCellView: UIView {
             view.setContentCompressionResistancePriority(.required, for: .horizontal)
         }
 
-        let identity = UIStackView(arrangedSubviews: [iconView, titleLabel, forecastIcon, countLabel, chevron, UIView()])
+        let identity = UIStackView(arrangedSubviews: [iconView, titleLabel, forecastIcon, countLabel, chevron])
         identity.spacing = 8
         identity.alignment = .center
         identity.isUserInteractionEnabled = false
@@ -80,6 +80,8 @@ final class ProjectCategoryHeaderCellView: UIView {
         rowStack.alignment = .center
         rowStack.spacing = 4
         rowStack.addArrangedSubview(headerTapArea)
+        // Blank, so that next to the menu it is the menu's.
+        rowStack.addArrangedSubview(UIView())
         rowStack.addArrangedSubview(menuButton)
         headerTapArea.snp.makeConstraints { make in
             make.height.greaterThanOrEqualTo(Theme.minimumTarget)
@@ -138,6 +140,9 @@ final class InlineProjectCreateRowView: UIView {
     /// Runs when the caret leaves a title that Return has not taken.
     var onEndEditing: ((String) -> Void)?
 
+    /// Receives the title after every change.
+    var onType: ((String) -> Void)?
+
     private let icon = IconView(.title3)
     private let promptLabel = UILabel()
     private let titleView = FormTextView()
@@ -154,7 +159,11 @@ final class InlineProjectCreateRowView: UIView {
         titleView.isSingleParagraph = true
         titleView.returnKeyType = .next
         titleView.accessibilityLabel = AppStrings.localized("tasks.newProject")
-        titleView.onChange = { [weak self] in self?.promptLabel.isHidden = $0.isEmpty == false }
+        titleView.onChange = { [weak self] in
+            guard let self else { return }
+            promptLabel.isHidden = $0.isEmpty == false
+            onType?(title)
+        }
         titleView.onReturn = { [weak self] in
             guard let self else { return }
             // Set first: the next row takes the caret before this one hears the answer.

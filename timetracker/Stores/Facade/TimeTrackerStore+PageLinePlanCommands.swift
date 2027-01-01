@@ -97,12 +97,14 @@ extension TimeTrackerStore {
         // A day of a repeating task stands where the task itself does on the days to come.
         func place(_ task: TaskNode) -> (Date, Double, String, UUID) {
             let kept = self.task(for: repeatingTaskID(for: task.id)) ?? task
-            return (dueDate(of: task) ?? .distantFuture, kept.sortOrder, kept.title, kept.id)
+            return (dueDate(of: task, on: dayKey) ?? .distantFuture, kept.sortOrder, kept.title, kept.id)
         }
         return tasks.compactMap { task -> TaskNode? in
             guard visibleTaskIDs.contains(task.id) else { return nil }
             let day = recurrence.day(of: task.id, on: dayKey)
             if isToCome, case .refused(_, .futureDay) = day { return recurrence.isRepeating(task.id) ? task : nil }
+            // Skipped is settled, as done is: no earlier day takes its place.
+            if case .refused(_, .skippedDay) = day { return nil }
             // What the day itself has, or else the latest that is still to be done.
             let actionTask: TaskNode = if case let .task(id) = day, let own = self.task(for: id) {
                 own
@@ -111,7 +113,7 @@ extension TimeTrackerStore {
             }
             guard actionTask.isCompleted == false, isSkipped(actionTask) == false,
                   recurrence.occurrence(ofTask: actionTask.id)?.occurrenceDayKey == dayKey
-                  || dueDate(of: task).map({ $0 >= dueFrom && $0 < dayInterval.end }) == true
+                  || dueDate(of: actionTask, on: dayKey).map({ $0 >= dueFrom && $0 < dayInterval.end }) == true
             else { return nil }
             return isToCome ? task : actionTask
         }
@@ -119,9 +121,39 @@ extension TimeTrackerStore {
         .filter { seen.insert(repeatingTaskID(for: $0.id)).inserted }
     }
 
-    /// The day of a repeating task has the due date of the task.
-    func dueDate(of task: TaskNode) -> Date? {
-        task.dueAt ?? self.task(for: repeatingTaskID(for: task.id))?.dueAt
+    /// The one rule for when a task is due. The due date of a repeating one goes along with each of its days. Without a
+    /// `dayKey` it is that of the latest day, or of the first to come.
+    func dueDate(of task: TaskNode, on dayKey: String? = nil) -> Date? {
+        let recurrence = taskDomainStore.recurrence, repeating = self.task(for: repeatingTaskID(for: task.id)) ?? task
+        guard task.dueAt == nil || task.id == repeating.id, let dueAt = repeating.dueAt,
+              let schedule = recurrence.rule(ofRepeating: repeating.id).flatMap(TaskRecurrenceSchedule.init(rule:))
+        else {
+            return task.dueAt ?? repeating.dueAt
+        }
+        let day = recurrence.occurrence(ofTask: task.id)?.occurrenceDayKey ?? dayKey.flatMap(schedule.latestOccurrence(onOrBefore:))
+            ?? recurrence.latestOccurrence(of: repeating.id)?.occurrenceDayKey
+            ?? schedule.occurrenceDayKeys(startingFrom: TaskAttributeFormatter.todayDayKey()).first { _ in true }
+        return day.flatMap { schedule.date(dueAt, on: $0) } ?? dueAt
+    }
+
+    /// The next reminder of a repeating task, as it is given on each day that is not done or skipped, or that of any other task.
+    func reminderDate(of task: TaskNode, now: Date = Date()) -> Date? {
+        let recurrence = taskDomainStore.recurrence, repeating = self.task(for: repeatingTaskID(for: task.id)) ?? task
+        guard let remindAt = repeating.remindAt,
+              let schedule = recurrence.rule(ofRepeating: repeating.id).flatMap(TaskRecurrenceSchedule.init(rule:))
+        else {
+            return task.remindAt
+        }
+        let firstDay = max(TaskAttributeFormatter.todayDayKey(now: now), TaskRecurrenceDayKey.value(for: remindAt, timeZone: schedule.timeZone))
+        for dayKey in schedule.occurrenceDayKeys(startingFrom: firstDay).prefix(400) {
+            guard let date = schedule.time(of: remindAt, on: dayKey), date > now else { continue }
+            switch recurrence.day(of: repeating.id, on: dayKey) {
+            case .refused(_, .skippedDay): continue
+            case let .task(id) where self.task(for: id)?.isCompleted == true: continue
+            default: return date
+            }
+        }
+        return remindAt
     }
 
     func countdownEvents(on day: Date, calendar: Calendar = .current) -> [CountdownEvent] {

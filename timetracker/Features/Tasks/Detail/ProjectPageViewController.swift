@@ -106,7 +106,7 @@ final class ProjectPageViewController: PageEditorViewController {
         navigationItem.largeTitleDisplayMode = .never
         navigationItem.backButtonTitle = task.title
         checklistSectionController.onCommit = { [weak self] in self?.saveTask() }
-        checklistSectionController.onTyping = { [weak self] in self?.settleSoon() }
+        checklistSectionController.onTyping = { [weak self] in self?.saveTypingSoon() }
     }
 
     override func viewDidLoad() {
@@ -308,6 +308,7 @@ final class ProjectPageViewController: PageEditorViewController {
             title: titleText,
             parentTitle: parent?.title,
             isCompleted: actionTask.isCompleted,
+            canComplete: store.isSkipped(actionTask) == false,
             details: details,
             plan: plan,
             planActions: planEditActions(for: task),
@@ -329,7 +330,7 @@ final class ProjectPageViewController: PageEditorViewController {
                 guard let self else { return }
                 if draftBeforeTitle == nil { draftBeforeTitle = session.stored }
                 editingTitleText = text
-                settleSoon()
+                saveTypingSoon()
             },
             onTitleReturn: { [weak self] in
                 guard let self else { return }
@@ -358,7 +359,7 @@ final class ProjectPageViewController: PageEditorViewController {
                 guard let self else { return }
                 if draftBeforeNotes == nil { draftBeforeNotes = session.stored }
                 editingNotesText = text
-                settleSoon()
+                saveTypingSoon()
             },
             onNotesEnd: { [weak self] in
                 self?.finishNotesEditing()
@@ -612,6 +613,7 @@ final class ProjectPageViewController: PageEditorViewController {
             task: .init(
                 title: task.title,
                 isCompleted: isCompleted,
+                canComplete: store.isSkipped(actionTask) == false,
                 colorHex: task.colorHex,
                 // Why it stays, and is not counted, while completed tasks are hidden.
                 details: (isCompleted && hasOpenSubtask ? [AppStrings.localized("page.meta.openSubtasks")] : [])
@@ -651,11 +653,11 @@ final class ProjectPageViewController: PageEditorViewController {
         if let start = TaskAttributeFormatter.startDayText(dayKey: task.startDayKey, now: now) {
             details.append(start)
         }
-        if let dueAt = task.dueAt {
+        if let dueAt = store.dueDate(of: actionTask) {
             details.append(TaskAttributeFormatter.dueText(date: dueAt, now: now))
         }
         if let planned = plannedText(for: task) { details.append(planned) }
-        if let remindAt = task.remindAt {
+        if let remindAt = store.reminderDate(of: task, now: now) {
             details.append(TaskAttributeFormatter.remindText(date: remindAt, now: now))
         }
         if let recurrence = store.recurrenceSummary(forTemplateTaskID: task.id), recurrence.isEnabled {
@@ -876,11 +878,15 @@ final class ProjectPageViewController: PageEditorViewController {
     }
 
     /// The page of a day shows the rule of the task that repeats.
+    /// The dates and the rule of a repeating task stand on the page of each of its days, and are changed there.
     private func attributeValues(of task: TaskNode) -> TaskAttributeValues {
         var values = TaskAttributeValues(draft: store.editorDraft(for: task))
         if let repeatingTask = store.task(for: store.repeatingTaskID(for: task.id)) {
+            values.startDayKey = values.startDayKey ?? repeatingTask.startDayKey
             values.recurrence = store.editorDraft(for: repeatingTask).recurrence
         }
+        values.dueAt = store.dueDate(of: task)
+        values.remindAt = store.reminderDate(of: task)
         return values
     }
 
@@ -900,18 +906,25 @@ final class ProjectPageViewController: PageEditorViewController {
 
     private func applyAttributes(_ nextValues: TaskAttributeValues, toTaskID shownTaskID: UUID) -> Bool {
         guard var task = store.task(for: shownTaskID) else { return false }
-        let changedRule = nextValues.recurrence
-        let changesRule = attributeValues(of: task).recurrence != changedRule
-        if changesRule, let repeatingTask = store.task(for: store.repeatingTaskID(for: shownTaskID)) { task = repeatingTask }
-        let previous = TaskAttributeValues(draft: store.editorDraft(for: task))
-        var nextValues = changesRule ? previous : nextValues
-        nextValues.recurrence = changesRule ? changedRule : previous.recurrence
-        guard previous != nextValues else { return true }
-        let change = Self.attributeChange(from: previous, to: nextValues)
+        let shown = attributeValues(of: task)
+        guard shown != nextValues else { return true }
+        let change = Self.attributeChange(from: shown, to: nextValues)
+        let isOfDay = shown.estimatedMinutes != nextValues.estimatedMinutes || shown.quantityGoal != nextValues.quantityGoal
+            || (shown.dueAt != nextValues.dueAt && task.dueAt != nil) || (shown.remindAt != nextValues.remindAt && task.remindAt != nil)
+        if isOfDay == false, let repeatingTask = store.task(for: store.repeatingTaskID(for: shownTaskID)) { task = repeatingTask }
+        var values = TaskAttributeValues(draft: store.editorDraft(for: task))
+        func take(_ field: WritableKeyPath<TaskAttributeValues, some Equatable>) {
+            if shown[keyPath: field] != nextValues[keyPath: field] { values[keyPath: field] = nextValues[keyPath: field] }
+        }
+        take(\.startDayKey); take(\.dueAt); take(\.remindAt); take(\.recurrence); take(\.estimatedMinutes); take(\.quantityGoal)
+        if shown.activeRecurrence != nil, nextValues.activeRecurrence == nil {
+            // It goes on with the dates of the day it was on.
+            (values.dueAt, values.remindAt) = (shown.dueAt, shown.remindAt)
+        }
         let message = String(format: AppStrings.localized("project.undo.taskFormat"), task.title, change.message)
         let actionName = String(format: AppStrings.localized("undo.task.attributeFormat"), task.title, change.name)
         guard TaskAttributeChipsView.save(
-            values: nextValues,
+            values: values,
             forTaskID: task.id,
             in: context,
             name: actionName,

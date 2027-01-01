@@ -2,17 +2,23 @@ import UIKit
 
 /// The form of a task's quantity goal: how many of what.
 final class TaskQuantityGoalViewController: EditorViewController {
+    private let taskID: UUID?
     private let initial: TaskQuantityGoalDraft?
     /// Recorded amounts keep the unit, and clearing the goal clears them too.
     private let hasProgress: Bool
     private let onSave: (TaskQuantityGoalDraft?) -> Void
     private var draft: TaskQuantityGoalDraft
 
-    init(initial: TaskQuantityGoalDraft?, hasProgress: Bool, onSave: @escaping (TaskQuantityGoalDraft?) -> Void) {
+    init(taskID: UUID?, initial: TaskQuantityGoalDraft?, hasProgress: Bool, onSave: @escaping (TaskQuantityGoalDraft?) -> Void) {
+        self.taskID = taskID
         self.initial = initial
         self.hasProgress = hasProgress
         self.onSave = onSave
-        draft = initial ?? TaskQuantityGoalDraft(targetAmount: 0, unitLabel: "")
+        draft = if case let .quantityGoal(unfinished, taskID)? = UnfinishedDrafts.form, taskID == self.taskID {
+            unfinished
+        } else {
+            initial ?? TaskQuantityGoalDraft(targetAmount: 0, unitLabel: "")
+        }
         super.init()
         title = AppStrings.localized("task.quantity.editor.section")
     }
@@ -23,6 +29,10 @@ final class TaskQuantityGoalViewController: EditorViewController {
 
     override var hasUnsavedChanges: Bool {
         draft != initial ?? TaskQuantityGoalDraft(targetAmount: 0, unitLabel: "")
+    }
+
+    override var unfinishedForm: UnfinishedDrafts.Form? {
+        .quantityGoal(draft, taskID: taskID)
     }
 
     override var canSave: Bool {

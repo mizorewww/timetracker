@@ -14,7 +14,7 @@ final class NewTaskSheetViewController: UIViewController, RoutedSheet, UIAdaptiv
     /// Was open when the app ended.
     private let isUnfinished: Bool
     private var draft: TaskEditorDraft {
-        didSet { UnfinishedDrafts.keepNewTask(hasUnsavedChanges ? draft : nil) }
+        didSet { UnfinishedDrafts.newTask = hasUnsavedChanges ? draft : nil }
     }
 
     private let scrollView = UIScrollView()
@@ -99,7 +99,7 @@ final class NewTaskSheetViewController: UIViewController, RoutedSheet, UIAdaptiv
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         guard isBeingDismissed else { return }
-        UnfinishedDrafts.keepNewTask(nil)
+        UnfinishedDrafts.newTask = nil
         onDismissed?()
     }
 
@@ -444,7 +444,7 @@ final class NewTaskSheetViewController: UIViewController, RoutedSheet, UIAdaptiv
                 from: initialDraft,
                 returnDestination: returnDestination
             ).taskID
-            UnfinishedDrafts.keepNewTask(nil)
+            UnfinishedDrafts.newTask = nil
             context.recordTaskCreation(taskID: taskID, showsToast: true)
             dismiss(animated: true)
             if startsTimer,

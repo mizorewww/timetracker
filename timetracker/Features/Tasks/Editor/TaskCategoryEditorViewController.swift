@@ -7,10 +7,10 @@ final class TaskCategoryEditorViewController: EditorViewController {
     private var draft: TaskCategoryEditorDraft
     private var hasFocusedTitle = false
 
-    init(context: SceneContext, draft: TaskCategoryEditorDraft) {
+    init(context: SceneContext, draft: TaskCategoryEditorDraft, edited: TaskCategoryEditorDraft? = nil) {
         self.context = context
         initialDraft = draft
-        self.draft = draft
+        self.draft = edited ?? draft
         super.init()
         title = AppStrings.localized(draft.baseline == nil ? "taskCategory.new" : "taskCategory.edit")
         navigationItem.largeTitleDisplayMode = .never
@@ -20,13 +20,17 @@ final class TaskCategoryEditorViewController: EditorViewController {
         draft != initialDraft
     }
 
+    override var unfinishedForm: UnfinishedDrafts.Form? {
+        .category(draft, from: initialDraft)
+    }
+
     override var canSave: Bool {
         hasUnsavedChanges && UserText.singleLine(draft.title).isEmpty == false
     }
 
     override func viewIsAppearing(_ animated: Bool) {
         super.viewIsAppearing(animated)
-        guard draft.baseline == nil, hasFocusedTitle == false else { return }
+        guard draft.baseline == nil, hasFocusedTitle == false, hasUnsavedChanges == false else { return }
         hasFocusedTitle = true
         beginEditing(row: "title")
     }

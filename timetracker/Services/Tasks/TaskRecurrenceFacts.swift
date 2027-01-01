@@ -155,6 +155,17 @@ nonisolated struct TaskRecurrenceFacts {
         occurrenceByTaskID[taskID]
     }
 
+    func rule(ofRepeating taskID: UUID) -> TaskRecurrenceRule? {
+        ruleByTemplateID[taskID]
+    }
+
+    /// The task and those of its other days, for one of them no later than that.
+    func tasks(ofAllDaysUpTo taskID: UUID) -> [UUID] {
+        let named = occurrenceByTaskID[taskID], templateID = named?.templateTaskID ?? taskID
+        return [templateID] + (occurrencesByTemplateID[templateID] ?? [:]).values
+            .filter { $0.occurrenceDayKey <= named?.occurrenceDayKey ?? $0.occurrenceDayKey }.map(\.generatedTaskID)
+    }
+
     /// The task that repeats, of which the given one is a day, or the task itself.
     func repeatingTaskID(for taskID: UUID) -> UUID {
         occurrenceByTaskID[taskID]?.templateTaskID ?? taskID

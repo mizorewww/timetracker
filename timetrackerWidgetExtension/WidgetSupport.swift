@@ -58,24 +58,3 @@ struct WidgetStopTimerIntent: LiveActivityIntent {
         .result()
     }
 }
-
-/// The system takes some seconds to draw a widget again. Only a toggle looks different at once.
-struct WidgetActionButton<Intent: AppIntent, Label: View>: View {
-    let intent: Intent
-    @ViewBuilder let label: (_ isPressed: Bool) -> Label
-
-    var body: some View {
-        Toggle(isOn: false, intent: intent) {}
-            .toggleStyle(Style(label: label))
-            .accessibilityRemoveTraits(.isToggle)
-            .accessibilityAddTraits(.isButton)
-    }
-
-    private struct Style: ToggleStyle {
-        let label: (Bool) -> Label
-
-        func makeBody(configuration: Configuration) -> some View {
-            label(configuration.isOn)
-        }
-    }
-}

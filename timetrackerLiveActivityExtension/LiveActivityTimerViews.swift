@@ -149,11 +149,12 @@ struct TimerSlotStop: View {
     var body: some View {
         if let slot = place.slot {
             if case .running(_, canStop: true) = place {
-                Button(intent: WidgetStopTimerIntent(segmentID: slot.id.uuidString)) { label(slot) { stopIcon } }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("\(String(localized: "live.action.stop")), \(slot.timer.title)")
+                SurfaceActionButton(intent: WidgetStopTimerIntent(segmentID: slot.id.uuidString)) { isPressed in
+                    label(slot) { if isPressed { endedLabel(TimersText.stopped) } else { stopIcon } }
+                }
+                .accessibilityLabel("\(String(localized: "live.action.stop")), \(slot.timer.title)")
             } else {
-                InertButton { label(slot) { inertLabel(slot).frame(width: Self.size, height: Self.size) } }
+                InertButton { label(slot) { inertLabel(slot) } }
             }
         }
     }
@@ -170,7 +171,7 @@ struct TimerSlotStop: View {
                     .frame(maxWidth: 76, alignment: .trailing)
                     .accessibilityIdentifier("liveActivity.lockScreen.timer")
             }
-            icon()
+            icon().frame(width: Self.size)
         }
         .frame(height: Self.size)
         .contentShape(Rectangle())
@@ -179,10 +180,7 @@ struct TimerSlotStop: View {
     @ViewBuilder
     private func inertLabel(_ slot: TimerSlot) -> some View {
         if slot.stoppedAt != nil {
-            Text(TimersText.ended(slot))
-                .font(.caption2)
-                .foregroundStyle(.white.opacity(0.66))
-                .fixedSize()
+            endedLabel(TimersText.ended(slot))
         } else if slot.timer.isFinished(at: Date()) {
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: 28))
@@ -194,12 +192,18 @@ struct TimerSlotStop: View {
         }
     }
 
+    private func endedLabel(_ text: String) -> some View {
+        Text(text)
+            .font(.caption2)
+            .foregroundStyle(.white.opacity(0.66))
+            .fixedSize()
+    }
+
     private var stopIcon: some View {
         Image(systemName: "stop.circle.fill")
             .font(.system(size: 32))
             .symbolRenderingMode(.palette)
             .foregroundStyle(.white, .red)
-            .frame(width: Self.size, height: Self.size)
     }
 }
 
@@ -211,7 +215,8 @@ struct LiveActivityFooter: View {
 
     var body: some View {
         let (undo, hidden): (TimerUndo?, Int) = if case let .footer(undo, hidden) = place { (undo, hidden) } else { (nil, 0) }
-        HStack(spacing: 8) {
+        // The system cuts the lowest points of the island.
+        HStack(alignment: .top, spacing: 8) {
             if hidden > 0 {
                 Text(TimersText.more(hidden))
                     .font(.caption)

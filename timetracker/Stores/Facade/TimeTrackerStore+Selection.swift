@@ -11,11 +11,11 @@ extension TimeTrackerStore {
         openTask.map { rowActionTarget(for: $0).actionTask }
     }
 
-    /// The task to preselect where nobody chose one: the last one used.
+    /// The task to preselect where nobody chose one: the one that is timed, or the last one used.
     var defaultTask: TaskNode? {
-        let lastTask = selectedTaskID.flatMap { task(for: latestTaskID(for: $0)) }
-        if let lastTask, isTaskAvailableForTracking(lastTask) { return lastTask }
-        return suggestedTasks.first
+        [activeSegments.current?.taskID, selectedTaskID.map(latestTaskID)]
+            .compactMap { $0.flatMap(task(for:)) }
+            .first(where: isTaskAvailableForTracking) ?? suggestedTasks.first
     }
 
     /// The task the Focus page offers.

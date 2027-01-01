@@ -187,11 +187,12 @@ final class DayPageViewController: PageEditorViewController {
         return row
     }
 
-    /// Saves what was typed on the day shown before.
+    /// Saves what was typed on the day shown before. Each day begins at its top.
     func show(_ day: Date) {
         guard !Calendar.current.isDate(day, inSameDayAs: selectedDay) else { return }
         prepareForPageSwitch()
         selectedDay = day
+        collectionView.contentOffset.y = -collectionView.adjustedContentInset.top
         reload()
     }
 

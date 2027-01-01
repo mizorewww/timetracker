@@ -506,7 +506,7 @@ final class TaskPickerViewController: SearchableListViewController {
         let isLimitReached = mode.isLimitReached && isSelected == false
         // An unavailable task can still be stopped or taken out of a selection.
         let canLeave = mode == .timer ? isRunning : mode.allowsMultipleSelection && isSelected
-        let isEnabled = (isAvailable || canLeave) && isLimitReached == false
+        let isEnabled = (isAvailable || canLeave || mode.skip(of: chosenID, in: store) != nil) && isLimitReached == false
         let selectionStatus = mode.allowsMultipleSelection
             ? AppStrings.localized(isSelected ? "taskPicker.selection.selected" : "taskPicker.selection.notSelected")
             : nil
@@ -527,7 +527,7 @@ final class TaskPickerViewController: SearchableListViewController {
                 : (isEnabled ? mode.selectionContext?.selectionHint : unavailableReason)
             let select = { [context, choose = (addsToChecklist ? onChecklist : nil) ?? onSelect] in
                 UISelectionFeedbackGenerator().selectionChanged()
-                if let skip = mode.plannedSkip(of: chosenID, in: context.store) {
+                if let skip = mode.skip(of: chosenID, in: context.store) {
                     context.offerUnskip(skip) { choose(chosenID) }
                 } else {
                     choose(chosenID)

@@ -23520,6 +23520,29 @@
         }
       }
     },
+    "undo.task.completePartFormat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Complete the %2$@ part of “%1$@”"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完成“%1$@”的 %2$@ 这一段"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完成「%1$@」的 %2$@ 這一段"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
     "undo.task.createdFormat": {
       "extractionState": "manual",
       "localizations": {
@@ -23749,6 +23772,29 @@
           }
         }
       }
+    },
+    "undo.task.reopenPartFormat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reopen the %2$@ part of “%1$@”"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新打开“%1$@”的 %2$@ 这一段"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新打開「%1$@」的 %2$@ 這一段"
+          }
+        }
+      },
+      "extractionState": "manual"
     },
     "undo.task.skippedFormat": {
       "extractionState": "manual",

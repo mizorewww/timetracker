@@ -286,7 +286,7 @@ extension SceneContext {
     /// without registering redo.
     @discardableResult
     func setCompletionWithUndo(
-        name: String,
+        name: @autoclosure () -> String,
         about day: Date? = nil,
         showsToast: Bool = true,
         toastMessage: @autoclosure () -> String,
@@ -295,7 +295,7 @@ extension SceneContext {
     ) -> Bool {
         guard let change = feedbackRouter.perform({ try apply(store) }) else { return false }
         guard change.lines.isEmpty == false || change.tasks.isEmpty == false else { return true }
-        registerUndo(name: name, about: day, message: toastMessage(), showsToast: showsToast, onUndone: onUndone) {
+        registerUndo(name: name(), about: day, message: toastMessage(), showsToast: showsToast, onUndone: onUndone) {
             try $0.restoreCompletion(change)
             return true
         }

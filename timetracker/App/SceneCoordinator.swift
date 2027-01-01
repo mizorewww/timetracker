@@ -103,7 +103,7 @@ final class SceneCoordinator {
         guard AppCloudSync.allowsUserWrites, context.store.taskRepository != nil,
               let url = pendingDeepLink.take()
         else { return }
-        if context.store.handleDeepLink(url, presentationRouter: context.presentationRouter) == .deferred {
+        if context.handleDeepLink(url) == .deferred {
             pendingDeepLink.restore(url)
         }
     }

@@ -190,12 +190,10 @@ nonisolated extension SwiftDataTimeTrackingRepository {
         }
     }
 
-    /// Whether an ended timer can be the previous one. One of an earlier day
-    /// cannot while its repeating task runs: it would start what is running.
+    /// Whether an ended timer can be the previous one: what a start of it would time can be timed, and does not run.
     static func canResume(_ taskID: UUID, running: Set<UUID>, trackable: Set<UUID>, recurrence: TaskRecurrenceFacts) -> Bool {
-        guard taskID == TimeSession.unassignedTaskID || trackable.contains(taskID) else { return false }
-        let repeatingTaskID = recurrence.repeatingTaskID(for: taskID)
-        return running.contains { recurrence.repeatingTaskID(for: $0) == repeatingTaskID } == false
+        let target = recurrence.timerTarget(for: taskID, onItsDay: false, running: running).taskID
+        return running.contains(target) == false && (target == TimeSession.unassignedTaskID || trackable.contains(target))
     }
 
     static func endedLater(

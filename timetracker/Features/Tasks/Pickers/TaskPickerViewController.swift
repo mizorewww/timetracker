@@ -323,7 +323,7 @@ final class TaskPickerViewController: SearchableListViewController {
         }
         // A timer list has the running ones and the previous one in rows of their own.
         let excluded = mode == .timer
-            ? Set(openedWith.timers.map(\.taskID) + [openedWith.previous?.taskID].compactMap(\.self))
+            ? Set((openedWith.timers.map(\.taskID) + [openedWith.previous?.taskID].compactMap(\.self)).map(store.latestTaskID))
             : mode.taskIDsOnPage(in: store)
         let ids = store.rankedSuggestedTasks(
             excluding: excluded,

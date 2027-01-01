@@ -353,7 +353,7 @@ final class DayTimelineViewController: UIViewController,
         let planLanes = TimelineLaneAssigner.assign(planIntervals.sorted { ($0.start, $0.end) < ($1.start, $1.end) }).placements.map(\.laneCount).max() ?? 1
         let metrics = DayTimelineColumnMetrics(totalWidth: width, gutterWidth: gutterW, mode: !hasActual ? .planOnly : (showsToggle ? selectedAXColumn : .both), actualLanes: actualLanes, planLanes: planLanes)
         let nowH = max(28, ceil(nowFont.lineHeight) + 8)
-        let (tickH, footnoteH) = (ceil(tickFont.lineHeight), ceil(Theme.font(.footnote, weight: .semibold, compatibleWith: traits).lineHeight))
+        let tickH = ceil(tickFont.lineHeight)
         let rowH = max(Theme.minimumTarget, tickH + ceil(Theme.font(.subheadline, weight: .semibold, compatibleWith: traits).lineHeight) + 12)
         let lineH = ceil(Theme.font(.caption1, compatibleWith: traits).lineHeight) + 2
         // A task planned twice runs in the block of now, not in both.
@@ -364,12 +364,20 @@ final class DayTimelineViewController: UIViewController,
         let noteCount: (PageLine) -> Int = { line in
             [runningLineIDs.contains(line.id), presentations[line.id]?.stepText != nil, presentations[line.id]?.due != nil].count(where: \.self)
         }
+        let columnWidth = metrics.plan?.width ?? width
         let g = DayTimelineGeometry(
             dayInterval: dayInterval, now: now, dayRelation: relation,
             planItems: scheduled.compactMap { l in
                 store.plannedInterval(for: l).map {
-                    let breaks = TimelinePlanBlockCell.breaksTime(of: $0, columnWidth: metrics.plan?.width ?? width, traits)
-                    return (l.id, $0, (noteCount(l) > 0 || presentations[l.id]?.parentPath != nil ? 1 : 0) + (breaks ? 1 : 0), noteCount(l))
+                    let title = presentations[l.id]?.title ?? ""
+                    let breaks = TimelinePlanBlockCell.breaksTime(of: $0, columnWidth: columnWidth, traits)
+                    return (l.id, $0, (noteCount(l) > 0 || presentations[l.id]?.parentPath != nil ? 1 : 0) + (breaks ? 1 : 0), { lanes in
+                        // The time, the whole name, and, where the checkbox is below them, the notes.
+                        let isStacked = TimelinePlanBlockCell.isStacked(title, lanes: lanes, columnWidth: columnWidth, traits)
+                        let titleH = TimelinePlanBlockCell.titleHeight(title, lanes: lanes, isStacked: isStacked, columnWidth: columnWidth, traits)
+                        return isStacked
+                            ? tickH * 3 + titleH + Theme.minimumTarget + 8 + CGFloat(noteCount(l)) * lineH : max(rowH, tickH + titleH + 5)
+                    })
                 }
             },
             actualItems: hasActual ? zip(snap.timeline.entries, actualPlaces).map { entry, place in
@@ -379,14 +387,9 @@ final class DayTimelineViewController: UIViewController,
                     width: width, laneCount: place.laneCount, traits: traits
                 ))
             } : [],
-            planColumnWidth: metrics.plan?.width ?? width,
+            planColumnWidth: columnWidth,
             minimumRowHeight: rowH,
             extraLineHeight: lineH,
-            // Two side by side have a line for the time and two for the name. More of them show as many as they need, and the checkbox.
-            conflictMinimumRowHeight: { lanes, lines in
-                TimelinePlanBlockCell.isStacked(lanes: lanes, traits)
-                    ? tickH * 3 + footnoteH * (lanes >= 3 ? 4 : 2) + Theme.minimumTarget + 8 + CGFloat(lines) * lineH : max(rowH, tickH + footnoteH * 2 + 5)
-            },
             nowTickAvoidance: max(18, nowH * 0.72)
         )
 
@@ -405,6 +408,7 @@ final class DayTimelineViewController: UIViewController,
                 timeRangeText: TimelinePlanActions.timeRangeText(fullInterval: p.fullInterval, dayInterval: dayInterval, calendar: cal),
                 progress: runningLineIDs.contains(line.id) ? progress(line, p.fullInterval) : nil,
                 isConflicting: !presentation.isCompleted && open.contains { $0.id != p.id && $0.fullInterval.start < p.fullInterval.end && p.fullInterval.start < $0.fullInterval.end },
+                isStacked: TimelinePlanBlockCell.isStacked(presentation.title, lanes: p.laneCount, columnWidth: columnWidth, traits),
                 placement: p
             )
         }

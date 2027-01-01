@@ -8,6 +8,7 @@ final class DayTimelineCollectionViewLayout: UICollectionViewLayout {
     static let axisLineKind = "timeline.axisLine"
     static let topInset: CGFloat = 24
     static let bottomInset: CGFloat = 44
+    static let planLaneGap: CGFloat = 4
 
     var geometry: DayTimelineGeometry? { didSet { if oldValue != geometry { invalidateLayout() } } }
     var columnMetrics = DayTimelineColumnMetrics(totalWidth: 0, gutterWidth: 52, mode: .both, actualLanes: 1) {
@@ -34,7 +35,7 @@ final class DayTimelineCollectionViewLayout: UICollectionViewLayout {
         contentSize = CGSize(width: cv.bounds.width, height: max(Self.topInset + geometry.contentHeight + Self.bottomInset, cv.bounds.height))
 
         if let plan = columnMetrics.plan {
-            addLaned(geometry.planPlacements.prefix(cv.numberOfItems(inSection: 0)).map { ($0.span, $0.lane, $0.laneCount) }, .planBlocks, span: plan, gap: 4, insetY: 0)
+            addLaned(geometry.planPlacements.prefix(cv.numberOfItems(inSection: 0)).map { ($0.span, $0.lane, $0.laneCount) }, .planBlocks, span: plan, gap: Self.planLaneGap, insetY: 0)
             addGaps(geometry.planGaps, .planGaps, in: cv, span: plan, z: 2)
         }
         if let actual = columnMetrics.actual {

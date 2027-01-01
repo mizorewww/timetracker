@@ -9,6 +9,8 @@ struct TimelinePlanBlockItem: Equatable {
     let progress: CGFloat?
     /// Runs into another one, while both are still to be done.
     let isConflicting: Bool
+    /// Side by side with others, its circle is below the text.
+    let isStacked: Bool
     let placement: DayTimelineGeometry.PlanPlacement
     var isRunning: Bool { progress != nil }
     var lineID: UUID { placement.id }
@@ -50,6 +52,9 @@ final class TimelinePlanBlockCell: UICollectionViewCell, TimelineScrollingBlock 
     static let standardCapsuleWidth: CGFloat = 40
     static let standardTrackCenterX: CGFloat = standardCapsuleX + standardCapsuleWidth / 2
     static let standardTextLeading: CGFloat = standardCapsuleX + standardCapsuleWidth + 10
+    private static let barSpacing: CGFloat = 4
+    private static let maximumNarrowTitleLines = 4
+    private static func barWidth(lanes: Int) -> CGFloat { lanes > 2 ? 6 : 8 }
 
     var onToggleComplete: (() -> Void)?
     var isDragged: ((UUID) -> Bool)?
@@ -165,7 +170,7 @@ final class TimelinePlanBlockCell: UICollectionViewCell, TimelineScrollingBlock 
             text.append(note)
         }
         let hasNote = notes.isEmpty == false
-        titleLabel.numberOfLines = isNarrow ? 4 : 2
+        titleLabel.numberOfLines = isNarrow ? Self.maximumNarrowTitleLines : 2
         let titleLine = ceil(titleFont.lineHeight), room = CGSize(width: size.width, height: .greatestFiniteMagnitude)
         let lines = max(1, Int((titleLabel.sizeThatFits(room).height / titleLine).rounded()))
         let noteHeight = noteLabel.sizeThatFits(room).height + 1
@@ -210,9 +215,34 @@ final class TimelinePlanBlockCell: UICollectionViewCell, TimelineScrollingBlock 
         return ceil((clockText(interval) as NSString).size(withAttributes: [.font: font]).width) > columnWidth - standardTextLeading - Theme.minimumTarget
     }
 
-    /// Whether the circle of blocks side by side stands below the text, which would have no width beside it.
-    static func isStacked(lanes: Int, _ traits: UITraitCollection) -> Bool {
+    /// Whether the circle of a block side by side with others stands below the text, which would not have the width beside it.
+    static func isStacked(_ title: String, lanes: Int, columnWidth: CGFloat, _ traits: UITraitCollection) -> Bool {
         lanes >= 3 || traits.preferredContentSizeCategory.isAccessibilityCategory
+            || titleLines(title, lanes: lanes, isStacked: false, columnWidth: columnWidth, narrowTitleFont(traits)) > maximumNarrowTitleLines
+    }
+
+    private static func narrowTitleFont(_ traits: UITraitCollection) -> UIFont { Theme.font(.footnote, weight: .semibold, compatibleWith: traits) }
+
+    /// The lines of the name in a block side by side with others.
+    private static func titleLines(_ title: String, lanes: Int, isStacked: Bool, columnWidth: CGFloat, _ font: UIFont) -> Int {
+        let laneWidth = (columnWidth - CGFloat(lanes - 1) * DayTimelineCollectionViewLayout.planLaneGap) / CGFloat(lanes)
+        let paragraph = NSMutableParagraphStyle()
+        // As a label breaks it.
+        paragraph.lineBreakStrategy = .standard
+        let height = (title as NSString).boundingRect(
+            with: CGSize(
+                width: laneWidth - standardCapsuleX - barWidth(lanes: lanes) - barSpacing - (isStacked ? 0 : Theme.minimumTarget),
+                height: .greatestFiniteMagnitude
+            ),
+            options: .usesLineFragmentOrigin, attributes: [.font: font, .paragraphStyle: paragraph], context: nil
+        ).height
+        return Int((height / font.lineHeight).rounded())
+    }
+
+    /// The whole name, up to the lines that it may have.
+    static func titleHeight(_ title: String, lanes: Int, isStacked: Bool, columnWidth: CGFloat, _ traits: UITraitCollection) -> CGFloat {
+        let font = narrowTitleFont(traits)
+        return CGFloat(min(titleLines(title, lanes: lanes, isStacked: isStacked, columnWidth: columnWidth, font), maximumNarrowTitleLines)) * ceil(font.lineHeight)
     }
 
     func setCheckboxHidden(_ hidden: Bool) { checkboxButton.isHidden = hidden }
@@ -224,7 +254,7 @@ final class TimelinePlanBlockCell: UICollectionViewCell, TimelineScrollingBlock 
         let p = item.presentation
         let (lanes, narrow) = (item.placement.laneCount, item.placement.isNarrowConflict)
         isNarrow = narrow
-        isStacked = narrow && Self.isStacked(lanes: lanes, traitCollection)
+        isStacked = narrow && item.isStacked
         checkboxTop = nil
         let style: UIFont.TextStyle = .caption1
 
@@ -271,7 +301,7 @@ final class TimelinePlanBlockCell: UICollectionViewCell, TimelineScrollingBlock 
         capsuleView.snp.remakeConstraints {
             $0.leading.equalToSuperview().offset(Self.standardCapsuleX)
             $0.verticalEdges.equalToSuperview().inset(2)
-            $0.width.equalTo(narrow ? (lanes > 2 ? 6 : 8) : Self.standardCapsuleWidth)
+            $0.width.equalTo(narrow ? Self.barWidth(lanes: lanes) : Self.standardCapsuleWidth)
         }
         checkboxButton.snp.remakeConstraints {
             $0.size.equalTo(Theme.minimumTarget)
@@ -286,7 +316,7 @@ final class TimelinePlanBlockCell: UICollectionViewCell, TimelineScrollingBlock 
         }
         textStack.snp.remakeConstraints {
             textTop = $0.top.equalToSuperview().offset(2).constraint
-            if narrow { $0.leading.equalTo(capsuleView.snp.trailing).offset(4) } else { $0.leading.equalToSuperview().offset(Self.standardTextLeading) }
+            if narrow { $0.leading.equalTo(capsuleView.snp.trailing).offset(Self.barSpacing) } else { $0.leading.equalToSuperview().offset(Self.standardTextLeading) }
             if isStacked { $0.trailing.equalToSuperview() } else { $0.trailing.equalTo(checkboxButton.snp.leading) }
             $0.bottom.lessThanOrEqualToSuperview().inset(isStacked ? Theme.minimumTarget : 2)
         }

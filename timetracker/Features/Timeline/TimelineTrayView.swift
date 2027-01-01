@@ -248,8 +248,8 @@ final class TimelineTrayView: UIView,
 
     func dropInteraction(_ interaction: UIDropInteraction, sessionDidEnd session: any UIDropSession) {
         updateDropVisual(for: interaction, op: .cancel)
-        if interaction.view === inboxButton, let payload = TimelineDragPayload.from(session), !payload.canReturnToInbox,
-           let lineID = payload.draggedLineID, inboxButton.point(inside: session.location(in: inboxButton), with: nil)
+        if interaction.view === inboxButton || inboxButton.isSelected, let payload = TimelineDragPayload.from(session), !payload.canReturnToInbox,
+           let lineID = payload.draggedLineID, let target = interaction.view, target.point(inside: session.location(in: target), with: nil)
         {
             onForbiddenInboxDrop?(lineID)
         }

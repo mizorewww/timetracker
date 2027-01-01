@@ -111,8 +111,10 @@ final class DayTimelineViewController: UIViewController,
         trayView.canReturnToInbox = { [weak self] in self?.store.inboxReturnObstacle(lineID: $0) == nil }
         trayView.onTapReplan = { [weak self] in if let self, !unfinishedLines.isEmpty { presentSheet(TimelineReplanViewController(actions: planActions, lines: unfinishedLines, displayedDay: day)) } }
         trayView.onForbiddenInboxDrop = { [weak self] lineID in
-            guard let self, let obstacle = store.inboxReturnObstacle(lineID: lineID) else { return }
-            context.feedbackRouter.present(title: AppStrings.localized("timeline.action.returnToInbox"), message: obstacle)
+            guard let self, let obstacle = store.inboxReturnObstacle(lineID: lineID), let line = store.pageLine(id: lineID) else { return }
+            context.undoManager?.showToast(String(
+                format: AppStrings.localized("tasks.undo.untouchedFormat"), obstacle, TimelineLinePresentation(line: line, store: store).title
+            ))
         }
         trayView.onDragBegin = { [weak self] in self?.beginDrag() }
         trayView.onDragEnd = { [weak self] in self?.endDrag() }

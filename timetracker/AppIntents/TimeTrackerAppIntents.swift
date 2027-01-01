@@ -16,7 +16,7 @@ struct AddInboxItemIntent: AppIntent {
         let didAdd = try StoreScopedInboxCommandCoordinator(
             session: StoreMutationSession(container: SystemActionContextProvider.container)
         ).add(title: titleText)
-        SystemActionEffects.apply(events: didAdd ? [.inboxChanged] : [])
+        await SystemActionEffects.applyAndShow(events: didAdd ? [.inboxChanged] : [])
         return .result()
     }
 }
@@ -42,7 +42,7 @@ struct StartTimerIntent: AppIntent {
             source: .shortcut,
             alongside: alongside
         )
-        SystemActionEffects.apply(events: outcome.events)
+        await SystemActionEffects.applyAndShow(events: outcome.events)
         return .result()
     }
 }
@@ -57,7 +57,7 @@ struct GoBackTimerIntent: AppIntent {
         let outcome = try StoreScopedTimerCommandCoordinator(
             session: StoreMutationSession(container: SystemActionContextProvider.container)
         ).startPrevious(source: .shortcut)
-        SystemActionEffects.apply(events: outcome.events)
+        await SystemActionEffects.applyAndShow(events: outcome.events)
         return .result()
     }
 }
@@ -76,7 +76,7 @@ struct StopTimerIntent: AppIntent {
         let outcome = try StoreScopedTimerCommandCoordinator(
             session: StoreMutationSession(container: SystemActionContextProvider.container)
         ).stop(segmentID: targetID)
-        SystemActionEffects.apply(events: outcome.events)
+        await SystemActionEffects.applyAndShow(events: outcome.events)
         return .result()
     }
 }
@@ -103,7 +103,7 @@ struct StopAllTimersIntent: AppIntent {
         let outcome = try StoreScopedTimerCommandCoordinator(
             session: StoreMutationSession(container: SystemActionContextProvider.container)
         ).stopAll()
-        SystemActionEffects.apply(events: outcome.events)
+        await SystemActionEffects.applyAndShow(events: outcome.events)
         return .result()
     }
 }
@@ -126,7 +126,7 @@ struct WidgetStartTimerIntent: LiveActivityIntent {
         let outcome = try StoreScopedTimerCommandCoordinator(
             session: StoreMutationSession(container: SystemActionContextProvider.container)
         ).start(taskID: uuid, source: .widget)
-        SystemActionEffects.apply(events: outcome.events)
+        await SystemActionEffects.applyAndShow(events: outcome.events)
         return .result()
     }
 }
@@ -148,7 +148,7 @@ struct WidgetStopTimerIntent: LiveActivityIntent {
         let outcome = try StoreScopedTimerCommandCoordinator(
             session: StoreMutationSession(container: SystemActionContextProvider.container)
         ).stop(segmentID: uuid)
-        SystemActionEffects.apply(events: outcome.events)
+        await SystemActionEffects.applyAndShow(events: outcome.events)
         return .result()
     }
 }
@@ -181,7 +181,7 @@ struct LiveActivityUndoTimerIntent: LiveActivityIntent {
             session: StoreMutationSession(container: SystemActionContextProvider.container)
         ).undo(change, within: TimerGoBackPolicy.lateUndoWindow)
         // Force an update even on a no-op so an Undo button for an older change clears at once.
-        SystemActionEffects.apply(events: outcome.events, forcedSinks: [.widget, .liveActivity])
+        await SystemActionEffects.applyAndShow(events: outcome.events, forcedSinks: [.widget, .liveActivity])
         return .result()
     }
 }

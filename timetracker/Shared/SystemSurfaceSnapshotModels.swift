@@ -5,7 +5,6 @@ import Foundation
 nonisolated enum SystemSurfaceLimits {
     static let maximumFutureClockSkew: TimeInterval = 5 * 60
     static let maximumActiveTimers = 64
-    static let maximumWidgetSuggestionTasks = 24
     static let maximumWatchTasks = 256
 
     static func title(_ value: String) -> String {
@@ -104,25 +103,24 @@ nonisolated struct TimerSlot: Codable, Hashable, Identifiable, Sendable {
     }
 }
 
-/// What a surface shows in one place. A tap there does this, or nothing where it says so.
+/// What the Live Activity shows in one place. A tap there does this, or nothing where it says so.
 nonisolated enum SurfacePlace: Equatable {
     case running(TimerSlot, canStop: Bool)
     case ended(TimerSlot)
     case resume(TimerSlot)
-    case suggestion(SystemSurfaceRecentTaskSnapshot, canStart: Bool)
     case footer(undo: TimerUndo?, hiddenCount: Int)
     case empty
 
     var slot: TimerSlot? {
         switch self {
         case let .running(slot, _), let .ended(slot), let .resume(slot): slot
-        case .suggestion, .footer, .empty: nil
+        case .footer, .empty: nil
         }
     }
 }
 
-/// The two slots and the place of Undo below them, for the widget, the Lock Screen and the Dynamic Island.
-/// The system may draw a surface long after it changed, and until then a tap lands on what the new
+/// The two slots and the place of Undo below them, for the Lock Screen and the Dynamic Island.
+/// The system may draw them long after they changed, and until then a tap lands on what the new
 /// one has in that place. So what is new there is held while something else may still be seen.
 /// Only a timer that starts or stops moves anything, never the time that passes.
 nonisolated struct TimerBoard: Codable, Hashable, Sendable {
@@ -131,14 +129,10 @@ nonisolated struct TimerBoard: Codable, Hashable, Sendable {
     var hiddenCount = 0
     /// When a timer last started or stopped, or a slot was given up.
     var changedAt = Date.distantPast
-    /// Nothing ran before that change, nor was there still a Stop to be seen.
-    var wasIdle = false
     /// Takes back that change.
     var undo: TimerUndo?
     /// Until then the Undo of another change may still be seen.
     var undoHeldUntil = Date.distantPast
-    /// Until then the small widget may still suggest a task in the place of Undo.
-    var suggestionHeldUntil = Date.distantPast
 
     /// From then on the change can no longer be undone, and what was held or stopped can be tapped.
     var settlesAt: Date {
@@ -146,14 +140,21 @@ nonisolated struct TimerBoard: Codable, Hashable, Sendable {
     }
 
     /// Undo that is held is not offered later either: by then it is too late for it.
-    func offeredUndo(isAmongSuggestions: Bool = false) -> TimerUndo? {
-        max(undoHeldUntil, isAmongSuggestions ? suggestionHeldUntil : .distantPast) <= changedAt ? undo : nil
+    var offeredUndo: TimerUndo? {
+        undoHeldUntil <= changedAt ? undo : nil
+    }
+
+    /// Whether the Stop of no other timer can still be seen, where there is one place for all.
+    func isAlone(_ timerID: UUID, at date: Date) -> Bool {
+        settlesAt <= date || slots.allSatisfy { slot in
+            slot.id == timerID ? slot.isHeld == false : slot.stoppedAt.map { $0.addingTimeInterval(TimerSlot.hold) <= date } ?? false
+        }
     }
 
     /// The slots from the top, and what is below them.
-    func places(at date: Date, isAmongSuggestions: Bool = false) -> [SurfacePlace] {
+    func places(at date: Date) -> [SurfacePlace] {
         let isSettled = settlesAt <= date
-        let undo = isSettled ? nil : offeredUndo(isAmongSuggestions: isAmongSuggestions)
+        let undo = isSettled ? nil : offeredUndo
         return (0 ..< TimerSlot.count).map { index in
             guard slots.indices.contains(index) else { return .empty }
             let slot = slots[index]
@@ -190,14 +191,10 @@ nonisolated struct TimerBoard: Codable, Hashable, Sendable {
         next.hiddenCount = running.count - next.slots.count { $0.stoppedAt == nil }
         // One before the change that was undone is not offered: a second tap must not undo it as well.
         next.undo = latest.flatMap { (isChanged ? $0.date > changedAt : $0.undo.segmentID == undo?.segmentID) ? $0.undo : nil }
-        if let seen = offeredUndo(), seen != next.undo {
+        if let seen = offeredUndo, seen != next.undo {
             next.undoHeldUntil = min(now, settlesAt).addingTimeInterval(TimerSlot.hold)
         }
-        if isChanged {
-            next.wasIdle = wasSettled && old.isEmpty
-            if old.isEmpty { next.suggestionHeldUntil = now.addingTimeInterval(TimerSlot.hold) }
-        }
-        // A slot that is given up gets a suggestion, and one taken back loses it.
+        // A slot is also given up, or taken back.
         if isChanged || wasSettled && next.slots.map(\.canResume) != slots.map(\.canResume) { next.changedAt = now }
         return next
     }

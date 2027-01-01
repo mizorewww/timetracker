@@ -1,6 +1,42 @@
 import AppIntents
 import SwiftUI
+import WidgetKit
 
+/// What runs, and once nothing does what to start.
+struct SmallWidgetContent: View {
+    @Environment(\.widgetContentMargins) private var margins
+    let snapshot: WidgetSnapshot
+    let date: Date
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if let frame = snapshot.frame(at: date), frame.isIdle, frame.taskIDs.isEmpty == false {
+                ForEach(0 ..< WidgetFrame.taskCount, id: \.self) { index in
+                    WidgetTaskButton(snapshot: snapshot, index: index, date: date, isAlone: true) { task in
+                        HStack(spacing: 6) {
+                            Image(systemName: "play.fill")
+                                .foregroundStyle(Color(hex: task.colorHex) ?? .accentColor)
+                            WidgetTitle(title: task.title)
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                    }
+                }
+            } else {
+                WidgetTimers(snapshot: snapshot, date: date)
+            }
+        }
+        .padding(.horizontal, margins.leading)
+        .padding(.vertical, 10)
+        .overlay {
+            // The other of the two may still be seen.
+            if snapshot.isSettled(at: date, \.isIdle) == false {
+                InertButton { Color.clear.contentShape(Rectangle()) }
+            }
+        }
+    }
+}
+
+/// The timers and the tasks each have a side: nothing at the left ever starts, and nothing at the right ever stops.
 struct MediumWidgetContent: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let snapshot: WidgetSnapshot
@@ -10,74 +46,39 @@ struct MediumWidgetContent: View {
         if dynamicTypeSize.isAccessibilitySize {
             SmallWidgetContent(snapshot: snapshot, date: date)
         } else {
-            // The timers and the suggestions each have a side, so neither moves the other.
             HStack(spacing: 10) {
-                WidgetPlaces(places: snapshot.board.places(at: date), date: date)
-                suggestions
+                WidgetTimers(snapshot: snapshot, date: date)
+                VStack(spacing: 6) {
+                    HStack(spacing: 4) {
+                        tile(0)
+                        inboxButton
+                    }
+                    ForEach(1 ..< WidgetFrame.taskCount, id: \.self) { tile($0) }
+                }
+                .frame(maxWidth: .infinity)
             }
             .padding(10)
         }
     }
 
-    private var suggestions: some View {
-        VStack(spacing: 6) {
-            HStack(spacing: 4) {
-                tile(0)
-                inboxButton
-            }
-            ForEach(1 ..< WidgetSnapshot.tileCount, id: \.self) { tile($0) }
-        }
-        .frame(maxWidth: .infinity)
-    }
-
-    @ViewBuilder
-    private func tile(_ index: Int) -> some View {
-        let tile = snapshot.tile(index, at: date)
-        if let tile, tile.isReady, tile.isRunning == false {
-            WidgetStartButton(taskID: tile.task.taskID) { label(tile, hasIcon: index > 0) }
-                .accessibilityLabel(
-                    Text(String.localizedStringWithFormat(localized("widget.action.startTaskFormat"), tile.task.title))
-                )
-        } else if let tile {
-            InertButton { label(tile, hasIcon: index > 0).opacity(tile.isRunning ? 1 : 0.5) }
-        } else {
-            Color.clear
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-    }
-
     /// The first tile shares its row with the Inbox button and has no room for an icon.
-    private func label(_ tile: WidgetSnapshot.Tile, hasIcon: Bool) -> some View {
-        HStack(spacing: 6) {
-            WidgetTaskBar(colorHex: tile.isRunning ? "8E8E93" : tile.task.colorHex)
-
-            if hasIcon {
-                Image(systemName: TaskSymbolDefaults.resolvedIconName(tile.task.iconName))
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(tile.isRunning ? .secondary : Color(hex: tile.task.colorHex) ?? .accentColor)
-                    .accessibilityHidden(true)
-            }
-
-            VStack(alignment: .leading, spacing: 1) {
-                Text(tile.task.title)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(tile.isRunning ? .secondary : .primary)
-                    .lineLimit(tile.isRunning ? 1 : 2)
-                    .minimumScaleFactor(0.8)
-                    .privacySensitive()
-                if tile.isRunning {
-                    Text(localized("widget.tile.running"))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+    private func tile(_ index: Int) -> some View {
+        WidgetTaskButton(snapshot: snapshot, index: index, date: date) { task in
+            HStack(spacing: 6) {
+                WidgetTaskBar(colorHex: task.colorHex)
+                if index > 0 {
+                    Image(systemName: TaskSymbolDefaults.resolvedIconName(task.iconName))
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Color(hex: task.colorHex) ?? .accentColor)
+                        .accessibilityHidden(true)
                 }
+                WidgetTitle(title: task.title)
+                Spacer(minLength: 0)
             }
-
-            Spacer(minLength: 0)
+            .padding(.horizontal, 8)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .background(.quaternary.opacity(0.75), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
-        .padding(.horizontal, 8)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .background(.quaternary.opacity(0.75), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .contentShape(Rectangle())
     }
 
     private var inboxButton: some View {
@@ -96,150 +97,138 @@ struct MediumWidgetContent: View {
     }
 }
 
-/// Nothing but the Stop of its own timer is ever at the trailing edge of a slot.
-struct WidgetPlaces: View {
+/// Starts the task that is suggested in one place.
+private struct WidgetTaskButton<Label: View>: View {
+    let snapshot: WidgetSnapshot
+    let index: Int
+    let date: Date
+    /// On the small widget, where the timers are drawn instead while something runs.
+    var isAlone = false
+    @ViewBuilder let label: (WidgetRecentTaskSnapshot) -> Label
+
+    var body: some View {
+        let id = snapshot.frame(at: date)?.starts(index)
+        let isSettled = snapshot.isSettled(at: date) { $0.starts(index) } && (isAlone == false || snapshot.isSettled(at: date, \.isIdle))
+        if let task = snapshot.recentTasks.first(where: { $0.taskID == id }), isSettled {
+            WidgetActionButton(intent: WidgetStartTimerIntent(taskID: task.taskID.uuidString)) { isPressed in
+                label(task).contentShape(Rectangle()).opacity(isPressed ? 0.4 : 1)
+            }
+            .accessibilityLabel(Text(String.localizedStringWithFormat(localized("widget.action.startTaskFormat"), task.title)))
+        } else {
+            InertButton {
+                if let task = snapshot.recentTasks.first(where: { $0.taskID == id }) {
+                    label(task).opacity(0.5)
+                } else {
+                    Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
+                }
+            }
+        }
+    }
+}
+
+/// The timers that run, each with its Stop.
+private struct WidgetTimers: View {
     private static let stopWidth: CGFloat = 44
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    let places: [SurfacePlace]
+    let snapshot: WidgetSnapshot
     let date: Date
 
     var body: some View {
-        VStack(spacing: 6) {
-            ForEach(places.indices, id: \.self) { index in
+        let rows = snapshot.frame(at: date)?.rows ?? []
+        let hiddenCount = snapshot.activeTimers.count - rows.count { $0 != nil && $0?.stoppedAt == nil }
+        VStack(alignment: .leading, spacing: 0) {
+            // Each has half the height, so that a finger that misses one does not stop the other.
+            ForEach(rows.indices, id: \.self) { index in
                 Group {
-                    if index == 0, places.allSatisfy({ $0 == .empty }) {
+                    if let slot = rows[index], slot.stoppedAt == nil {
+                        row(slot, canStop: snapshot.isSettled(at: date) { $0.stops(index) })
+                    } else if let slot = rows[index] {
+                        InertButton { row(slot, canStop: false).contentShape(Rectangle()) }
+                    } else if index == 0, rows.allSatisfy({ $0 == nil }) {
                         Label(localized("widget.empty.title"), systemImage: "timer")
                             .font(.caption.weight(.medium))
                             .foregroundStyle(.secondary)
                     } else {
-                        view(for: places[index])
+                        InertButton { Color.clear.contentShape(Rectangle()) }
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             }
-        }
-    }
-
-    @ViewBuilder
-    private func view(for place: SurfacePlace) -> some View {
-        switch place {
-        case let .running(slot, canStop):
-            row(slot) {
-                if canStop {
-                    WidgetActionButton(intent: WidgetStopTimerIntent(segmentID: slot.id.uuidString)) { isPressed in
-                        if isPressed { endedLabel(TimersText.stopped) } else { stopIcon }
-                    }
-                    .accessibilityLabel(Text(localized("widget.action.stop")))
-                } else if slot.timer.isFinished(at: date) {
-                    InertButton {
-                        Image(systemName: "checkmark.circle.fill")
-                            .font(.title2)
-                            .symbolRenderingMode(.hierarchical)
-                            .foregroundStyle(.green)
-                            .accessibilityLabel(TimersText.focusFinished)
-                            .modifier(StopColumn())
-                    }
-                } else {
-                    InertButton { stopIcon.opacity(0.35) }
-                }
-            }
-        case let .ended(slot):
-            row(slot) { InertButton { endedLabel(TimersText.ended(slot)) } }
-        case let .resume(slot):
-            start(slot.timer.taskID, TimersText.resume(slot.timer.title), colorHex: slot.timer.colorHex)
-        case let .suggestion(task, canStart: true):
-            start(task.taskID, task.title, colorHex: task.colorHex)
-        case let .suggestion(task, canStart: false):
-            InertButton { startLabel(task.title, colorHex: task.colorHex).opacity(0.5) }
-        case let .footer(undo, hiddenCount):
-            footer(undo, hiddenCount: hiddenCount)
-        case .empty:
-            InertButton { Color.clear.contentShape(Rectangle()) }
-        }
-    }
-
-    private func footer(_ undo: TimerUndo?, hiddenCount: Int) -> some View {
-        HStack(spacing: 6) {
-            if let undo {
-                WidgetActionButton(intent: LiveActivityUndoTimerIntent(undo: undo)) { isPressed in
-                    HStack(spacing: 4) {
-                        Image(systemName: "arrow.uturn.backward")
-                        Text(TimersText.undo(undo))
-                            .lineLimit(3)
-                            .minimumScaleFactor(0.8)
-                            .privacySensitive()
-                    }
-                    .font(.caption.weight(.semibold))
-                    .padding(.horizontal, 8)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                    .background(.quaternary.opacity(0.75), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .contentShape(Rectangle())
-                    .opacity(isPressed ? 0.4 : 1)
-                }
-            }
             if hiddenCount > 0 {
-                InertButton {
-                    Text(TimersText.more(hiddenCount))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .minimumScaleFactor(0.8)
-                        .frame(maxWidth: undo == nil ? .infinity : Self.stopWidth, maxHeight: .infinity, alignment: .leading)
-                        .contentShape(Rectangle())
-                }
+                Text(TimersText.more(hiddenCount))
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             }
         }
-        // Larger text has no room for both.
-        .dynamicTypeSize(...(undo != nil && hiddenCount > 0 ? DynamicTypeSize.large : .accessibility5))
     }
 
-    private func row(_ slot: TimerSlot, @ViewBuilder trailing: () -> some View) -> some View {
+    private func row(_ slot: TimerSlot, canStop: Bool) -> some View {
         HStack(spacing: 6) {
-            WidgetTaskBar(colorHex: slot.timer.colorHex)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(slot.timer.title)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(slot.stoppedAt == nil ? .primary : .secondary)
-                    .lineLimit(2)
-                    .minimumScaleFactor(dynamicTypeSize.isAccessibilitySize ? 0.6 : 0.8)
-                    .privacySensitive()
-                if slot.isUndone == false {
+            HStack(spacing: 6) {
+                WidgetTaskBar(colorHex: slot.timer.colorHex)
+                VStack(alignment: .leading, spacing: 1) {
+                    WidgetTitle(title: slot.timer.title)
+                        .foregroundStyle(slot.stoppedAt == nil ? .primary : .secondary)
                     elapsed(slot)
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(.secondary)
                         .lineLimit(slot.timer.isFinished(at: date) ? 2 : 1)
+                        .minimumScaleFactor(0.6)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            trailing()
+            .fixedSize(horizontal: false, vertical: true)
+            stop(slot, canStop: canStop)
         }
     }
 
-    private struct StopColumn: ViewModifier {
-        func body(content: Content) -> some View {
-            content
-                .frame(width: stopWidth)
-                .frame(maxHeight: .infinity)
-                .contentShape(Rectangle())
+    /// Nothing but the Stop of its own timer is ever at the trailing edge of a row.
+    @ViewBuilder
+    private func stop(_ slot: TimerSlot, canStop: Bool) -> some View {
+        if slot.stoppedAt != nil {
+            stoppedLabel
+        } else if slot.timer.isFinished(at: date) {
+            InertButton {
+                column(Image(systemName: "checkmark.circle.fill")
+                    .font(.title2)
+                    .symbolRenderingMode(.hierarchical)
+                    .foregroundStyle(.green)
+                    .accessibilityLabel(TimersText.focusFinished))
+            }
+        } else if canStop {
+            WidgetActionButton(intent: WidgetStopTimerIntent(segmentID: slot.id.uuidString)) { isPressed in
+                if isPressed { stoppedLabel } else { stopIcon }
+            }
+            .accessibilityLabel(Text(localized("widget.action.stop")))
+        } else {
+            InertButton { stopIcon.opacity(0.35) }
         }
     }
 
-    private func endedLabel(_ text: String) -> some View {
-        Text(text)
+    private func column(_ content: some View) -> some View {
+        content
+            .frame(width: Self.stopWidth)
+            .frame(maxHeight: .infinity)
+            .contentShape(Rectangle())
+    }
+
+    private var stoppedLabel: some View {
+        column(Text(TimersText.stopped)
             .font(.caption2)
             .foregroundStyle(.secondary)
             .lineLimit(1)
-            .minimumScaleFactor(0.7)
-            .modifier(StopColumn())
+            .minimumScaleFactor(0.7))
     }
 
     private var stopIcon: some View {
-        Image(systemName: "stop.fill")
+        column(Image(systemName: "stop.fill")
             .font(.subheadline.weight(.bold))
             .foregroundStyle(.white)
             .frame(width: 38, height: 38)
-            .background(Color.red, in: Circle())
-            .modifier(StopColumn())
+            .background(Color.red, in: Circle()))
     }
 
     private func elapsed(_ slot: TimerSlot) -> Text {
@@ -248,31 +237,26 @@ struct WidgetPlaces: View {
         } else if slot.timer.isFinished(at: date) {
             Text(TimersText.focusFinished)
         } else if let endsAt = slot.timer.endsAt, slot.timer.startedAt < endsAt {
-            Text("\(TimersText.focus) \(Text(focusFrom: slot.timer.startedAt, to: endsAt, at: date))")
+            // Larger text has room for the time alone.
+            dynamicTypeSize.isAccessibilitySize
+                ? Text(focusFrom: slot.timer.startedAt, to: endsAt, at: date)
+                : Text("\(TimersText.focus) \(Text(focusFrom: slot.timer.startedAt, to: endsAt, at: date))")
         } else {
             Text(slot.timer.startedAt, style: .timer)
         }
     }
+}
 
-    private func start(_ taskID: UUID, _ title: String, colorHex: String?) -> some View {
-        HStack(spacing: 0) {
-            WidgetStartButton(taskID: taskID) { startLabel(title, colorHex: colorHex) }
-            InertButton { Color.clear.modifier(StopColumn()) }
-        }
-    }
+private struct WidgetTitle: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    let title: String
 
-    private func startLabel(_ title: String, colorHex: String?) -> some View {
-        HStack(spacing: 6) {
-            Image(systemName: "play.fill")
-                .foregroundStyle(Color(hex: colorHex) ?? .accentColor)
-            Text(title)
-                .lineLimit(2)
-                .minimumScaleFactor(0.8)
-                .privacySensitive()
-        }
-        .font(.caption.weight(.semibold))
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .contentShape(Rectangle())
+    var body: some View {
+        Text(title)
+            .font(.caption.weight(.semibold))
+            .lineLimit(2)
+            .minimumScaleFactor(dynamicTypeSize.isAccessibilitySize ? 0.6 : 0.8)
+            .privacySensitive()
     }
 }
 
@@ -283,7 +267,7 @@ struct WidgetTaskBar: View {
         Capsule()
             .fill(Color(hex: colorHex) ?? .accentColor)
             .frame(width: 3.5)
-            .padding(.vertical, 6)
+            .padding(.vertical, 3)
     }
 }
 

@@ -29,14 +29,3 @@ struct ActiveTimerWidgetView: View {
         }
     }
 }
-
-struct SmallWidgetContent: View {
-    @Environment(\.widgetContentMargins) private var contentMargins
-    let snapshot: WidgetSnapshot
-    let date: Date
-
-    var body: some View {
-        WidgetPlaces(places: snapshot.smallPlaces(at: date), date: date)
-            .padding(contentMargins)
-    }
-}

@@ -15,6 +15,15 @@ enum SystemActionEffects {
         }
         CommittedMutationSystemProjectionScheduler.shared.enqueue(events: events, forcedSinks: forcedSinks)
     }
+
+    /// For a command from a widget, the Lock Screen, Control Center or a shortcut.
+    static func applyAndShow(
+        events: Set<StoreDomainEvent>,
+        forcedSinks: Set<CommittedMutationSystemProjectionSink> = []
+    ) async {
+        apply(events: events, forcedSinks: forcedSinks)
+        await CommittedMutationSystemProjectionScheduler.shared.waitForSurfaces()
+    }
 }
 
 enum SystemActionCommandError: LocalizedError, Equatable {

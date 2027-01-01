@@ -25,7 +25,7 @@ nonisolated struct LiveActivityTimer: Codable, Hashable, Sendable {
     /// When a focus ends, unless Undo has to go or a Stop to come back before.
     var redrawsAt: Date? {
         let running = board?.slots.filter { $0.stoppedAt == nil } ?? []
-        let mustSettle = board?.offeredUndo() != nil || running.contains(where: \.isHeld)
+        let mustSettle = board?.offeredUndo != nil || running.contains(where: \.isHeld)
         return mustSettle ? board?.settlesAt : running.compactMap(\.timer.endsAt).min() ?? board?.settlesAt
     }
 }

@@ -165,27 +165,14 @@ actor CommittedMutationSystemSurfaceMaterializer {
         }
         let ranBefore = Set(previous?.activeTimers.map(\.id) ?? [])
         let endedAt = readableSegments.reduce(into: [UUID: Date]()) { $0[$1.id] = $1.endedAt }
-        func canResume(_ taskID: UUID) -> Bool {
-            SwiftDataTimeTrackingRepository.canResume(
-                taskID, running: activeTaskIDs, trackable: trackableTaskIDs, recurrence: catalog.recurrence
-            )
-        }
         let board = (previous?.board ?? TimerBoard()).next(
-            after: ranBefore, running: timers, endedAt: endedAt, latest: latest, now: now, canResume: canResume
-        )
-        // What was just stopped is the first to start again.
-        let stoppedTaskID = readableSegments
-            .filter { $0.source != .manual && $0.endedAt.map { $0 > now.addingTimeInterval(-3600) } ?? false }
-            .max { $0.endedAt! < $1.endedAt! }
-            .map { catalog.recurrence.workTaskID(for: $0.taskID) }
-        var widgetSuggestions = suggestions
-        if let stoppedTaskID, availableTaskByID[stoppedTaskID] != nil, canResume(stoppedTaskID), widgetSuggestions.isEmpty == false {
-            widgetSuggestions[0].taskIDs.removeAll { $0 == stoppedTaskID }
-            widgetSuggestions[0].taskIDs.insert(stoppedTaskID, at: 0)
+            after: ranBefore, running: timers, endedAt: endedAt, latest: latest, now: now
+        ) {
+            SwiftDataTimeTrackingRepository.canResume($0, running: activeTaskIDs, trackable: trackableTaskIDs, recurrence: catalog.recurrence)
         }
         let frames = WidgetFrame.frames(
-            after: previous?.frames ?? [], known: ranBefore, running: timers, endedAt: endedAt, suggestions: widgetSuggestions, now: now
-        )
+            after: previous?.frames ?? [], known: ranBefore, running: timers, endedAt: endedAt, suggestions: suggestions, now: now
+        ) { availableTaskByID[catalog.recurrence.workTaskID(for: $0)]?.id }
         var suggested = Set<UUID>()
         let widgetSnapshot = WidgetSnapshot(
             generatedAt: now,

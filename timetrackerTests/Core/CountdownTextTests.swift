@@ -17,7 +17,7 @@ struct CountdownTextTests {
 
         #expect(try text(2026, 1, 11) == "1 day")
         #expect(try text(2026, 3, 13) == "2 months, 3 days")
-        #expect(try text(2026, 1, 10) == "today")
-        #expect(try text(2026, 1, 9) == "yesterday")
+        #expect(try text(2026, 1, 10) == "Today")
+        #expect(try text(2026, 1, 9) == "Yesterday")
     }
 }

@@ -43,7 +43,6 @@ final class PomodoroViewController: ListViewController {
         let store = store
         let task = store.task(for: run.taskID)
         let title = task?.title ?? store.taskTitle(for: run)
-        let phase = PomodoroPhaseToken(run: run)
         let isBreak = run.state == .shortBreak || run.state == .longBreak
         let tint = isBreak ? Theme.breakTime : UIColor.task(hex: task?.colorHex) ?? .tintColor
         let isBreakOver = isBreak && store.pomodoroRemainingSeconds(for: run) == 0

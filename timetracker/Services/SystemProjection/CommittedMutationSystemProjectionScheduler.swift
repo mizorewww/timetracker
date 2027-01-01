@@ -1,6 +1,7 @@
 import Foundation
 import OSLog
 import SwiftData
+import UIKit
 
 nonisolated enum CommittedMutationSystemProjectionSink:
     CaseIterable,
@@ -56,7 +57,7 @@ final class CommittedMutationSystemProjectionScheduler {
     private var drainTask: Task<Void, Never>?
     /// The newest one that each sink has yet to publish.
     private var pending: [CommittedMutationSystemProjectionSink: CommittedMutationSystemProjectionMaterialization] = [:]
-    private var publishingSinks: Set<CommittedMutationSystemProjectionSink> = []
+    private var publishing: [CommittedMutationSystemProjectionSink: Task<Void, Never>] = [:]
 
     func enqueue(
         events: Set<StoreDomainEvent>,
@@ -71,6 +72,30 @@ final class CommittedMutationSystemProjectionScheduler {
         drainTask = Task { [weak self] in
             await self?.drain()
         }
+        // The app may leave the screen at once, and would stop before the surfaces have it.
+        let background = UIApplication.shared.beginBackgroundTask()
+        Task {
+            await waitForSurfaces(atMost: .seconds(20))
+            UIApplication.shared.endBackgroundTask(background)
+        }
+    }
+
+    /// Waits until the widget has its snapshot and the Live Activity its update. The system draws what was
+    /// tapped as soon as the command returns, and after that not again for a minute or more.
+    /// The command has committed, so a surface that does not answer only ends the wait.
+    func waitForSurfaces(atMost limit: Duration = .seconds(5)) async {
+        let (surfaces, wait) = AsyncStream<Never>.makeStream()
+        Task {
+            await drainTask?.value
+            await publishing[.liveActivity]?.value
+            wait.finish()
+        }
+        let timeout = Task {
+            try? await Task.sleep(for: limit)
+            wait.finish()
+        }
+        for await _ in surfaces {}
+        timeout.cancel()
     }
 
     private func drain() async {
@@ -100,8 +125,9 @@ final class CommittedMutationSystemProjectionScheduler {
             where sinks.contains(sink)
         {
             pending[sink] = materialization
-            guard publishingSinks.insert(sink).inserted else { continue }
+            guard publishing[sink] == nil else { continue }
             let task = Task { await publishPending(to: sink) }
+            publishing[sink] = task
             // The next pass goes on from what this one wrote.
             if sink == .widget { await task.value }
         }
@@ -117,7 +143,7 @@ final class CommittedMutationSystemProjectionScheduler {
                 )
             }
         }
-        publishingSinks.remove(sink)
+        publishing[sink] = nil
     }
 
     /// A model actor created on the main actor reads on the main thread, so

@@ -194,8 +194,7 @@ nonisolated extension SwiftDataTimeTrackingRepository {
     /// cannot while its repeating task runs: it would start what is running.
     static func canResume(_ taskID: UUID, running: Set<UUID>, trackable: Set<UUID>, recurrence: TaskRecurrenceFacts) -> Bool {
         guard taskID == TimeSession.unassignedTaskID || trackable.contains(taskID) else { return false }
-        let repeatingTaskID = recurrence.repeatingTaskID(for: taskID)
-        return running.contains { recurrence.repeatingTaskID(for: $0) == repeatingTaskID } == false
+        return recurrence.runningTaskID(for: taskID, among: Array(running)) == nil
     }
 
     static func endedLater(

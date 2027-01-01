@@ -346,29 +346,6 @@
         }
       }
     },
-    "widget.tile.running": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Running"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在计时"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在計時"
-          }
-        }
-      }
-    },
     "widget.unavailable.message": {
       "extractionState": "manual",
       "localizations": {

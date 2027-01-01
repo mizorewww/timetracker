@@ -66,7 +66,7 @@ struct WatchSmartStackTimerView: View {
                 Image(systemName: "checkmark.circle.fill")
                     .foregroundStyle(.green)
                     .accessibilityLabel(TimersText.focusFinished)
-            } else if isStale || state.board.map({ $0.wasIdle || $0.settlesAt <= Date() }) ?? true {
+            } else if isStale || state.board?.isAlone(state.segmentID, at: Date()) ?? true {
                 CircularStopButton(
                     intent: WidgetStopTimerIntent(segmentID: state.segmentID.uuidString),
                     accessibilityLabel: String(localized: "live.action.stop")
@@ -140,33 +140,40 @@ struct TimerSlotTitle: View {
     }
 }
 
-/// The time and the Stop of one timer. Nothing else at the trailing edge ever does anything.
+/// The time and the Stop of one timer. A finger that misses the button by a little still stops it,
+/// and nothing else at the trailing edge ever does anything.
 struct TimerSlotStop: View {
     static let size: CGFloat = 44
     let place: SurfacePlace
 
     var body: some View {
         if let slot = place.slot {
-            HStack(spacing: 10) {
-                if slot.isUndone == false {
-                    liveActivityStopwatchText(startedAt: slot.timer.startedAt, endsAt: slot.timer.endsAt, stoppedAt: slot.stoppedAt)
-                        .font(.subheadline.monospacedDigit().weight(.semibold))
-                        .foregroundStyle(.white.opacity(slot.stoppedAt == nil ? 1 : 0.66))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                        .multilineTextAlignment(.trailing)
-                        .frame(maxWidth: 76, alignment: .trailing)
-                        .accessibilityIdentifier("liveActivity.lockScreen.timer")
-                }
-                if case .running(_, canStop: true) = place {
-                    Button(intent: WidgetStopTimerIntent(segmentID: slot.id.uuidString)) { stopIcon }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("\(String(localized: "live.action.stop")), \(slot.timer.title)")
-                } else {
-                    InertButton { inertLabel(slot).frame(width: Self.size, height: Self.size).contentShape(Rectangle()) }
-                }
+            if case .running(_, canStop: true) = place {
+                Button(intent: WidgetStopTimerIntent(segmentID: slot.id.uuidString)) { label(slot) { stopIcon } }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("\(String(localized: "live.action.stop")), \(slot.timer.title)")
+            } else {
+                InertButton { label(slot) { inertLabel(slot).frame(width: Self.size, height: Self.size) } }
             }
         }
+    }
+
+    private func label(_ slot: TimerSlot, @ViewBuilder icon: () -> some View) -> some View {
+        HStack(spacing: 10) {
+            if slot.isUndone == false {
+                liveActivityStopwatchText(startedAt: slot.timer.startedAt, endsAt: slot.timer.endsAt, stoppedAt: slot.stoppedAt)
+                    .font(.subheadline.monospacedDigit().weight(.semibold))
+                    .foregroundStyle(.white.opacity(slot.stoppedAt == nil ? 1 : 0.66))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .multilineTextAlignment(.trailing)
+                    .frame(maxWidth: 76, alignment: .trailing)
+                    .accessibilityIdentifier("liveActivity.lockScreen.timer")
+            }
+            icon()
+        }
+        .frame(height: Self.size)
+        .contentShape(Rectangle())
     }
 
     @ViewBuilder
@@ -193,7 +200,6 @@ struct TimerSlotStop: View {
             .symbolRenderingMode(.palette)
             .foregroundStyle(.white, .red)
             .frame(width: Self.size, height: Self.size)
-            .contentShape(Rectangle())
     }
 }
 

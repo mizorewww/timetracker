@@ -415,12 +415,11 @@ extension ProjectPageViewController {
         ListSection(
             id: "history",
             header: AppStrings.localized("task.detail.recentSessions"),
-            // The time of the only one is that of the row that opened these.
-            rows: records.map { recordRow($0, showsDuration: records.count > 1) } + [.addTime(taskID: taskID, context: context)]
+            rows: records.map(recordRow) + [.addTime(taskID: taskID, context: context)]
         )
     }
 
-    private func recordRow(_ record: TimeSegment, showsDuration: Bool) -> ListRow {
+    private func recordRow(_ record: TimeSegment) -> ListRow {
         let seconds = TrackedTimePolicy.elapsedSeconds(
             startedAt: record.startedAt, endedAt: record.endedAt, now: clock.now
         )
@@ -431,7 +430,7 @@ extension ProjectPageViewController {
             DetailRow(
                 title: "\(TimeDisplayFormatter.monthDayHourMinute(record.startedAt)) – \(end)",
                 lines: task.map { [.caption(store.path(for: $0))] } ?? [],
-                value: showsDuration ? DurationFormatter.compact(seconds) : nil,
+                value: DurationFormatter.compact(seconds),
                 amount: seconds
             ),
             hint: AppStrings.localized("timeline.editSegment")

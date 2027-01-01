@@ -4,7 +4,7 @@ extension UIView {
     /// Who gets a touch on a row of texts and controls. This is the only rule for it.
     ///
     /// The blank parts belong to the nearest control, which reaches from the top to the bottom of the row, and
-    /// to the sides as far as its `reach`, but never over another one. A text does what its row does, and beside
+    /// to the sides as far as it `reaches`, but never over another one. A text does what its row does, and beside
     /// a field it is the name or the unit of that.
     /// `hit` is what lies under the touch, and `parts` what the row consists of.
     func rowTarget(at point: CGPoint, hit: UIView?, parts: [UIView]? = nil) -> UIView? {
@@ -45,7 +45,7 @@ extension UIView {
             let way = side.union(CGRect(origin: point, size: CGSize(width: 1, height: 1)))
             let isBlocked = control.isField == false && drawn.contains(where: way.intersects)
                 || zip(controls, frames).contains { $0 !== control && $1.intersects(way) }
-            guard abs(edge.x - point.x) <= control.reach, isBlocked == false else { return nil }
+            guard control.reaches(point.x - edge.x), isBlocked == false else { return nil }
             return (control, edge, hypot(edge.x - point.x, edge.y - point.y))
         }
         guard let nearest = reached.min(by: { $0.distance < $1.distance }) else { return hit }
@@ -54,11 +54,11 @@ extension UIView {
 
     private var isField: Bool { self is UITextField || self is FormTextView }
 
-    /// Nothing is lost where a field gets the caret. What starts a timer stops another one, and keeps to its own
-    /// column. Controls on lines of their own have all of these.
-    private var reach: CGFloat {
-        if self is TaskTimerButton { return 0 }
-        return isField || isOnLineOfControls ? .infinity : Theme.minimumTarget / 2
+    /// Nothing is lost where a field gets the caret. What starts a timer stops another one, and leaves the text on
+    /// its left alone. Controls on lines of their own have all of these.
+    private func reaches(_ distance: CGFloat) -> Bool {
+        if self is TaskTimerButton { return 0 ... Theme.minimumTarget / 2 ~= distance }
+        return isField || isOnLineOfControls || abs(distance) <= Theme.minimumTarget / 2
     }
 
     private var isOnLineOfControls: Bool {

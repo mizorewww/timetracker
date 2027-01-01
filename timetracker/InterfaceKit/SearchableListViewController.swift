@@ -13,6 +13,12 @@ class SearchableListViewController: ListViewController, UISearchResultsUpdating 
         if collectionView.topEdgeEffect.style != style { collectionView.topEdgeEffect.style = style }
     }
 
+    override func updateProperties() {
+        super.updateProperties()
+        // A low screen has room for the field beside the title, and too little for a bar above the rows.
+        navigationItem.searchBarPlacementAllowsToolbarIntegration = traitCollection.verticalSizeClass != .compact
+    }
+
     /// `isAtBottom` puts the field into the toolbar of the page.
     func installSearch(prompt: String, isAtBottom: Bool = false) {
         search.searchResultsUpdater = self
@@ -23,7 +29,6 @@ class SearchableListViewController: ListViewController, UISearchResultsUpdating 
         search.searchBar.placeholder = prompt
         navigationItem.searchController = search
         navigationItem.preferredSearchBarPlacement = isAtBottom ? .integrated : .stacked
-        if isAtBottom { toolbarItems = [navigationItem.searchBarPlacementBarButtonItem] }
         navigationItem.hidesSearchBarWhenScrolling = false
         definesPresentationContext = true
     }

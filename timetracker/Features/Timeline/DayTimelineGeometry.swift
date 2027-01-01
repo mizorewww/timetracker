@@ -82,7 +82,8 @@ nonisolated struct DayTimelineGeometry: Equatable, Sendable {
                 (plans[i].clipped, narrow[i]
                     ? conflictMinimumRowHeight(planLanes[i].laneCount, plans[i].extraLinesBeside)
                     : minimumRowHeight + CGFloat(plans[i].extraLines) * extraLineHeight)
-            } + actuals.map { ($0.interval, $0.minimumHeight) }
+            } + actuals.map { ($0.interval, $0.minimumHeight) },
+            comparedGroups: Dictionary(grouping: plans.indices) { planLanes[$0].group }.values.map { $0.map { plans[$0].clipped } }
         )
         self.axis = axis
 

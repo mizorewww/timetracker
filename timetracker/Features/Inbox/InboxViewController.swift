@@ -140,7 +140,7 @@ final class InboxViewController: ListViewController {
                 symbol: "tray.and.arrow.up",
                 allowsFullSwipe: true,
                 tint: .tintColor
-            ) { [weak self] in self?.presentFilingPicker(for: item) }]
+            ) { [weak self] in self?.file(item) }]
         }
         row.trailingSwipe = [RowAction(
             title: AppStrings.delete,
@@ -181,7 +181,7 @@ final class InboxViewController: ListViewController {
             actions.append(RowAction(
                 title: AppStrings.localized("inbox.file"),
                 symbol: "tray.and.arrow.up"
-            ) { [weak self] in self?.presentFilingPicker(for: item) })
+            ) { [weak self] in self?.file(item) })
         }
         actions.append(RowAction(
             title: AppStrings.localized(item.isCompleted ? "inbox.markOpen" : "inbox.markCompleted"),
@@ -250,28 +250,33 @@ final class InboxViewController: ListViewController {
         }
     }
 
-    /// The baseline is taken before the picker opens, so an item changed
-    /// meanwhile is not moved.
-    private func routeBaseline(for item: InboxItem) -> InboxManualRouteBaseline? {
+    private func file(_ item: InboxItem) {
         // Saves a title still being typed first.
         view.endEditing(true)
-        return store.openInboxItems.first { $0.id == item.id }.map { InboxManualRouteBaseline(item: $0) }
+        store.openInboxItems.first { $0.id == item.id }.map { _ = context.presentFiling(of: $0) }
     }
+}
 
-    private func presentFilingPicker(for item: InboxItem) {
-        guard let baseline = routeBaseline(for: item) else { return }
-        context.presentationRouter.present(.taskLocationPicker(TaskLocationPickerPresentation(
+extension SceneContext {
+    /// The baseline is taken before the picker opens, so an item changed
+    /// meanwhile is not moved.
+    @discardableResult
+    func presentFiling(of item: InboxItem, newCategory: String? = nil) -> Bool {
+        let baseline = InboxManualRouteBaseline(item: item)
+        return presentationRouter.present(.taskLocationPicker(TaskLocationPickerPresentation(
             title: String(format: AppStrings.localized("inbox.file.titleFormat"), item.title),
-            onChecklist: { [weak self] taskID in
-                self?.route(baseline, to: .checklist(taskID: taskID)) ?? false
+            newCategory: newCategory,
+            unfinished: { .file(baseline.itemID, category: $0) },
+            onChecklist: { taskID in
+                route(baseline, to: .checklist(taskID: taskID))
             },
-            onSelect: { [weak self] destination in
+            onSelect: { destination in
                 let routeDestination: InboxManualRouteDestination? = switch destination {
                 case let .parent(parentID): .childTask(parentTaskID: parentID)
                 case let .root(categoryID?): .category(categoryID: categoryID)
                 case .root(categoryID: nil): nil
                 }
-                return self?.route(baseline, to: routeDestination) ?? false
+                return route(baseline, to: routeDestination)
             }
         )))
     }
@@ -285,10 +290,10 @@ final class InboxViewController: ListViewController {
         case let .checklist(taskID): ("inbox.filed.checklistFormat", store.task(for: taskID)?.title)
         }
         let itemTitle = store.openInboxItems.first(where: { $0.id == baseline.itemID })?.title ?? ""
-        guard let outcome = context.feedbackRouter.perform({
-            try self.store.routeInboxItem(baseline: baseline, destination: destination)
+        guard let outcome = feedbackRouter.perform({
+            try store.routeInboxItem(baseline: baseline, destination: destination)
         }) else { return false }
-        context.registerUndo(
+        registerUndo(
             name: String(format: AppStrings.localized("undo.inbox.filedFormat"), itemTitle),
             message: String(format: AppStrings.localized(messageKey), name ?? AppStrings.localized("task.noCategory"))
         ) {

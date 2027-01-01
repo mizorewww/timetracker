@@ -48,11 +48,16 @@ class EditorViewController: ListViewController, UIAdaptivePresentationController
         let form = hasUnsavedChanges && isLeaving == false ? unfinishedForm : nil
         guard form != nil || isKept else { return }
         isKept = form != nil
-        UnfinishedDrafts.form = form
+        UnfinishedDrafts.form = form ?? formBelow
     }
 
     /// The form as it stands, for when the app is ended before it is saved or thrown away.
     var unfinishedForm: UnfinishedDrafts.Form? {
+        nil
+    }
+
+    /// The one this stands on, which goes on without it.
+    var formBelow: UnfinishedDrafts.Form? {
         nil
     }
 
@@ -62,7 +67,7 @@ class EditorViewController: ListViewController, UIAdaptivePresentationController
         super.viewWillDisappear(animated)
         guard isLeaving, isKept else { return }
         isKept = false
-        UnfinishedDrafts.form = nil
+        UnfinishedDrafts.form = formBelow
     }
 
     // MARK: - Return

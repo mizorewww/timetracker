@@ -11,15 +11,15 @@ enum SheetFactory {
         // A second tap while the sheet leaves would choose again.
         let isOpen = { router.sheet?.id == presentation.id }
         return switch presentation.content {
-        case let .taskEditor(draft, returnDestination, startsTimer):
+        case let .taskEditor(draft, returnDestination, startsTimer, part):
             NewTaskSheetViewController(
-                context: context, draft: draft, returnDestination: returnDestination, startsTimer: startsTimer
+                context: context, draft: draft, returnDestination: returnDestination, startsTimer: startsTimer, part: part
             )
-        case let .quantityEntryEditor(progress, entry):
-            sheet(TaskQuantityEntryViewController(context: context, progress: progress, entry: entry))
-        case let .taskCategoryEditor(draft):
+        case let .quantityEntryEditor(progress, entry, edited):
+            sheet(TaskQuantityEntryViewController(context: context, progress: progress, entry: entry, edited: edited))
+        case let .taskCategoryEditor(draft, edited):
             SheetNavigationController(
-                rootViewController: TaskCategoryEditorViewController(context: context, draft: draft)
+                rootViewController: TaskCategoryEditorViewController(context: context, draft: draft, edited: edited)
             )
         case .startTaskPicker:
             picker(TaskPickerViewController(
@@ -41,8 +41,8 @@ enum SheetFactory {
                     router.replace(presentationID: presentation.id, with: .segmentEditor(draft))
                 }
             ), isLarge: true)
-        case .inboxCapture:
-            inboxCaptureSheet(InboxCaptureSheetViewController(context: context, onDismiss: close))
+        case let .inboxCapture(text):
+            inboxCaptureSheet(InboxCaptureSheetViewController(context: context, text: text))
         case let .singleTaskPicker(picked):
             picker(TaskPickerViewController(
                 context: context,
@@ -56,6 +56,8 @@ enum SheetFactory {
                 title: picked.title,
                 mode: .location(current: picked.currentDestination, excludedTaskIDs: picked.excludedTaskIDs),
                 onDismiss: close,
+                newCategory: picked.newCategory,
+                unfinished: { $0.map(picked.unfinished) },
                 onSelectCategory: { if isOpen(), picked.onSelect(.root(categoryID: $0)) { close() } },
                 onChecklist: picked.onChecklist.map { checklist in
                     { if isOpen(), checklist($0) { close() } }
@@ -64,29 +66,18 @@ enum SheetFactory {
             ))
         case let .settings(category, showsCountdowns):
             settingsSheet(category, showsCountdowns: showsCountdowns, context: context)
-        case let .manualTime(draft):
-            sheet(ManualTimeViewController(context: context, draft: draft))
-        case let .segmentEditor(draft):
-            sheet(SegmentEditorViewController(context: context, draft: draft))
-        case let .unfinished(form):
-            sheet(editor(of: form, context: context, host: host))
+        case let .manualTime(draft, edited):
+            sheet(ManualTimeViewController(context: context, draft: draft, edited: edited))
+        case let .segmentEditor(draft, edited):
+            sheet(SegmentEditorViewController(context: context, draft: draft, edited: edited))
+        case let .planEditor(edited, draft, mode):
+            sheet(TimelineBlockEditorViewController(
+                actions: TimelinePlanActions(context: context, page: host), mode: mode, unfinished: (edited, draft)
+            ))
+        case let .quantityGoalEditor(edited, taskID):
+            sheet(TaskQuantityGoalViewController(context: context, taskID: taskID, edited: edited))
         case let .quickStartEditor(selectedIDs):
             sheet(QuickStartEditorViewController(context: context, selectedIDs: selectedIDs))
-        }
-    }
-
-    private static func editor(of form: UnfinishedDrafts.Form, context: SceneContext, host: UIViewController) -> UIViewController {
-        switch form {
-        case let .manualTime(edited, draft): ManualTimeViewController(context: context, draft: draft, edited: edited)
-        case let .record(edited, draft): SegmentEditorViewController(context: context, draft: draft, edited: edited)
-        case let .category(edited, draft): TaskCategoryEditorViewController(context: context, draft: draft, edited: edited)
-        case let .quantityEntry(edited, progress, entry):
-            TaskQuantityEntryViewController(context: context, progress: progress, entry: entry, edited: edited)
-        case let .plan(edited, draft, mode):
-            TimelineBlockEditorViewController(
-                actions: TimelinePlanActions(context: context, page: host), mode: mode, unfinished: (edited, draft)
-            )
-        case let .quantityGoal(goal, taskID): TaskQuantityGoalViewController(taskID: taskID, initial: goal, hasProgress: false) { _ in }
         }
     }
 

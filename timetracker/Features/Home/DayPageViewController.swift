@@ -379,18 +379,19 @@ final class DayPageViewController: PageEditorViewController {
 
     // MARK: - Alerts & Undoable Field Edits
 
-    private func presentStepAlert(for lineID: UUID) {
+    /// `typed` is what was typed when the app ended.
+    func presentStepAlert(for lineID: UUID, typed: String? = nil) {
         settle()
         let row = store.visiblePageLines(forDayKey: dayKey).first { $0.id == lineID }
         let current = row?.text ?? ""
         let fallback = row?.taskID.flatMap(store.task(for:))?.title ?? ""
-        presentFieldAlert(
+        askText(
             title: stepTitle,
             message: fallback.nilIfEmpty,
-            text: UnfinishedDrafts.step.flatMap { $0.id == lineID ? $0.text : nil } ?? current,
+            text: typed ?? current,
             placeholder: AppStrings.localized("page.stepEditor.placeholder"),
             clearTitle: current.isEmpty ? nil : AppStrings.localized("page.stepEditor.clear"),
-            onType: { UnfinishedDrafts.step = $0.map { .init(id: lineID, text: $0) } }
+            unfinished: { $0.map { .step($0, lineID: lineID) } }
         ) { [weak self] raw in
             let cleaned = UserText.singleLine(raw ?? "")
             let name = String(format: AppStrings.localized("undo.editor.editStepFormat"), fallback)

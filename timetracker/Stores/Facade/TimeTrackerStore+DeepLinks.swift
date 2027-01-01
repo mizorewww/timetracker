@@ -61,7 +61,7 @@ extension TimeTrackerStore {
             showDestination(.tasks)
             return .handled
         case .newInboxItem:
-            return presentationRouter.present(.inboxCapture) ? .handled : .deferred
+            return presentationRouter.present(.inboxCapture()) ? .handled : .deferred
         case let .openTask(taskID):
             guard isTaskDetailRouteValid(taskID) else {
                 return .rejected

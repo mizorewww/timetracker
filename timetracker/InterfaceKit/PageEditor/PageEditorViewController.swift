@@ -224,29 +224,6 @@ class PageEditorViewController: ListViewController {
 
     // MARK: - Shared Helpers
 
-    func presentFieldAlert(
-        title: String, message: String?, text: String, placeholder: String, clearTitle: String?,
-        onType: @escaping (String?) -> Void, onSave: @escaping (String?) -> Void
-    ) {
-        let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
-        alert.addTextField { field in
-            field.text = text
-            field.placeholder = placeholder
-            field.clearButtonMode = .whileEditing
-            field.autocapitalizationType = .sentences
-            field.addAction(UIAction { [weak field] _ in onType(field?.text) }, for: .editingChanged)
-        }
-        let onSave = { onType(nil); onSave($0) }
-        alert.addAction(UIAlertAction(title: AppStrings.cancel, style: .cancel) { _ in onType(nil) })
-        if let clearTitle {
-            alert.addAction(UIAlertAction(title: clearTitle, style: .destructive) { _ in onSave(nil) })
-        }
-        alert.addAction(UIAlertAction(title: AppStrings.save, style: .default) { _ in
-            onSave(alert.textFields?.first?.text)
-        })
-        present(alert, animated: true)
-    }
-
     // MARK: - Document Section
 
     func documentSection() -> ListSection {

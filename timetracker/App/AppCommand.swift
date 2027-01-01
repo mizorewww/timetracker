@@ -133,7 +133,7 @@ extension AppCommand {
         case .newTask:
             router.presentNewTask(using: store)
         case .captureInbox:
-            router.present(.inboxCapture)
+            router.present(.inboxCapture())
         case .addTime:
             router.presentManualTime(using: store)
         case .settings:

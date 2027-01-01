@@ -124,7 +124,7 @@ struct TaskActions {
             allowsFullSwipe: false,
             tint: .systemIndigo
         ) {
-            onTask { Self.presentMove(for: [$0], in: context, presenter: $1) }
+            onTask { task, _ in Self.presentMove(for: [task], in: context) }
         }
 
         archive = RowAction(
@@ -288,23 +288,26 @@ struct TaskActions {
     }
 
     @MainActor
+    @discardableResult
     static func presentMove(
         for tasks: [TaskNode],
         in context: SceneContext,
-        presenter _: UIViewController,
+        newCategory: String? = nil,
         onPerformed: (() -> Void)? = nil
-    ) {
+    ) -> Bool {
         let unique = uniqueTasks(tasks)
-        guard unique.isEmpty == false else { return }
+        guard unique.isEmpty == false else { return false }
         let topLevel = topLevelTasks(from: unique, in: context.store)
         let currentDestination = commonDestination(for: topLevel, store: context.store)
         let excludedIDs = topLevel.reduce(into: Set<UUID>()) { result, task in
             result.formUnion(TaskTreeService.subtreeIDs(of: task.id, tasks: context.store.tasks))
         }
-        context.presentationRouter.present(.taskLocationPicker(TaskLocationPickerPresentation(
+        return context.presentationRouter.present(.taskLocationPicker(TaskLocationPickerPresentation(
             title: AppStrings.localized("tasks.action.move.title"),
             currentDestination: currentDestination,
-            excludedTaskIDs: excludedIDs
+            excludedTaskIDs: excludedIDs,
+            newCategory: newCategory,
+            unfinished: { .move(unique.map(\.id), category: $0) }
         ) { destination in
             if let currentDestination, destination == currentDestination {
                 onPerformed?()

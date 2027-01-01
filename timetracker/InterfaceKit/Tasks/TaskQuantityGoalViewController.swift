@@ -2,25 +2,40 @@ import UIKit
 
 /// The form of a task's quantity goal: how many of what.
 final class TaskQuantityGoalViewController: EditorViewController {
-    private let taskID: UUID?
     private let initial: TaskQuantityGoalDraft?
     /// Recorded amounts keep the unit, and clearing the goal clears them too.
     private let hasProgress: Bool
+    private let unfinished: (TaskQuantityGoalDraft?) -> UnfinishedDrafts.Form?
     private let onSave: (TaskQuantityGoalDraft?) -> Void
     private var draft: TaskQuantityGoalDraft
 
-    init(taskID: UUID?, initial: TaskQuantityGoalDraft?, hasProgress: Bool, onSave: @escaping (TaskQuantityGoalDraft?) -> Void) {
-        self.taskID = taskID
+    /// `unfinished` is what is kept of a changed goal, and of none once this is closed.
+    init(
+        initial: TaskQuantityGoalDraft?, edited: TaskQuantityGoalDraft? = nil, hasProgress: Bool,
+        unfinished: @escaping (TaskQuantityGoalDraft?) -> UnfinishedDrafts.Form?, onSave: @escaping (TaskQuantityGoalDraft?) -> Void
+    ) {
         self.initial = initial
         self.hasProgress = hasProgress
+        self.unfinished = unfinished
         self.onSave = onSave
-        draft = if case let .quantityGoal(unfinished, taskID)? = UnfinishedDrafts.form, taskID == self.taskID {
-            unfinished
-        } else {
-            initial ?? TaskQuantityGoalDraft(targetAmount: 0, unitLabel: "")
-        }
+        draft = edited ?? initial ?? TaskQuantityGoalDraft(targetAmount: 0, unitLabel: "")
         super.init()
         title = AppStrings.localized("task.quantity.editor.section")
+    }
+
+    /// For a task whose page is not open.
+    convenience init(context: SceneContext, taskID: UUID, edited: TaskQuantityGoalDraft) {
+        let store = context.store, task = store.task(for: taskID)
+        self.init(
+            initial: task.flatMap { store.editorDraft(for: $0).quantityGoal }, edited: edited,
+            hasProgress: task.map { TaskAttributeContext(draft: store.editorDraft(for: $0), store: store).hasQuantityProgress } ?? false,
+            unfinished: { $0.map { .quantityGoal($0, taskID: taskID) } }
+        ) { goal in
+            guard var values = store.task(for: taskID).map(store.attributeValues) else { return }
+            values.quantityGoal = goal
+            _ = context.applyAttributes(values, toTaskID: taskID)
+        }
+        navigationItem.subtitle = task?.title
     }
 
     private var error: Error? {
@@ -32,7 +47,11 @@ final class TaskQuantityGoalViewController: EditorViewController {
     }
 
     override var unfinishedForm: UnfinishedDrafts.Form? {
-        .quantityGoal(draft, taskID: taskID)
+        unfinished(draft)
+    }
+
+    override var formBelow: UnfinishedDrafts.Form? {
+        unfinished(nil)
     }
 
     override var canSave: Bool {

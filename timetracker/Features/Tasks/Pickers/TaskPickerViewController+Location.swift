@@ -54,41 +54,15 @@ extension TaskPickerViewController {
             title: AppStrings.localized("taskLocation.newCategory"),
             symbol: "plus"
         ) { [weak self] in
-            self?.presentCreateCategoryAlert()
+            self?.askForNewCategory()
         }
     }
 
-    private func presentCreateCategoryAlert() {
-        let alert = UIAlertController(
-            title: AppStrings.localized("taskCategory.new"),
-            message: nil,
-            preferredStyle: .alert
-        )
-        let createAction = UIAlertAction(
-            title: AppStrings.localized("taskLocation.createCategoryAction"),
-            style: .default
-        ) { [weak self, weak alert] _ in
-            guard let text = alert?.textFields?.first?.text else { return }
-            UnfinishedDrafts.categoryName = nil
-            self?.createAndSelectCategory(titled: text)
-        }
-        createAction.isEnabled = UserText.singleLine(UnfinishedDrafts.categoryName ?? "").isEmpty == false
-        alert.addTextField { [weak createAction] field in
-            field.text = UnfinishedDrafts.categoryName
-            field.placeholder = AppStrings.localized("taskCategory.name")
-            field.autocapitalizationType = .sentences
-            field.clearButtonMode = .whileEditing
-            field.returnKeyType = .done
-            field.addAction(UIAction { [weak field, weak createAction] _ in
-                let trimmed = field?.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                createAction?.isEnabled = trimmed.isEmpty == false
-                UnfinishedDrafts.categoryName = field?.text
-            }, for: .editingChanged)
-        }
-        alert.addAction(UIAlertAction(title: AppStrings.cancel, style: .cancel) { _ in UnfinishedDrafts.categoryName = nil })
-        alert.addAction(createAction)
-        alert.preferredAction = createAction
-        topmostPresented.present(alert, animated: true)
+    func askForNewCategory(named name: String = "") {
+        askText(
+            title: AppStrings.localized("taskCategory.new"), text: name, placeholder: AppStrings.localized("taskCategory.name"),
+            saveTitle: AppStrings.localized("taskLocation.createCategoryAction"), isRequired: true, unfinished: unfinished
+        ) { [weak self] in self?.createAndSelectCategory(titled: $0 ?? "") }
     }
 
     private func createAndSelectCategory(titled title: String) {

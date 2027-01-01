@@ -144,6 +144,15 @@ final class HomeViewController: UIViewController {
         setNeedsUpdateProperties()
     }
 
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        // It was open when the app ended.
+        guard case let .step(typed, lineID) = UnfinishedDrafts.form, let line = store.pageLine(id: lineID) else { return }
+        selectDay(TimelinePlanActions.day(startsAt: line.startsAt, dayKey: line.dayKey))
+        updatePropertiesIfNeeded()
+        dayPage.presentStepAlert(for: lineID, typed: typed)
+    }
+
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         clock.stop()

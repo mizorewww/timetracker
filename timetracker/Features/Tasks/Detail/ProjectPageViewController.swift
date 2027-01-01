@@ -296,7 +296,7 @@ final class ProjectPageViewController: PageEditorViewController {
         let notesText = editingNotesText ?? (task.notes ?? "")
         let showsNotes = isAddingNotes || UserText.note(notesText) != nil
 
-        let attributes = attributeValues(of: task)
+        let attributes = store.attributeValues(of: task)
         let details = occurrenceText(for: actionTask)
         let plan = plannedText(for: task)
 
@@ -877,19 +877,6 @@ final class ProjectPageViewController: PageEditorViewController {
         return attributesWhenOpened[taskID] ?? now
     }
 
-    /// The page of a day shows the rule of the task that repeats.
-    /// The dates and the rule of a repeating task stand on the page of each of its days, and are changed there.
-    private func attributeValues(of task: TaskNode) -> TaskAttributeValues {
-        var values = TaskAttributeValues(draft: store.editorDraft(for: task))
-        if let repeatingTask = store.task(for: store.repeatingTaskID(for: task.id)) {
-            values.startDayKey = values.startDayKey ?? repeatingTask.startDayKey
-            values.recurrence = store.editorDraft(for: repeatingTask).recurrence
-        }
-        values.dueAt = store.dueDate(of: task)
-        values.remindAt = store.reminderDate(of: task)
-        return values
-    }
-
     /// Why the task cannot be started today.
     private func timerNote(for task: TaskNode, actionTask: TaskNode) -> String? {
         guard task.isArchivedForLifecycle == false, actionTask.isCompleted == false, store.isTaskRecurrenceTemplate(task) else { return nil }
@@ -905,34 +892,10 @@ final class ProjectPageViewController: PageEditorViewController {
     }
 
     private func applyAttributes(_ nextValues: TaskAttributeValues, toTaskID shownTaskID: UUID) -> Bool {
-        guard var task = store.task(for: shownTaskID) else { return false }
-        let shown = attributeValues(of: task)
-        guard shown != nextValues else { return true }
-        let change = Self.attributeChange(from: shown, to: nextValues)
-        let isOfDay = shown.estimatedMinutes != nextValues.estimatedMinutes || shown.quantityGoal != nextValues.quantityGoal
-            || (shown.dueAt != nextValues.dueAt && task.dueAt != nil) || (shown.remindAt != nextValues.remindAt && task.remindAt != nil)
-        if isOfDay == false, let repeatingTask = store.task(for: store.repeatingTaskID(for: shownTaskID)) { task = repeatingTask }
-        var values = TaskAttributeValues(draft: store.editorDraft(for: task))
-        func take(_ field: WritableKeyPath<TaskAttributeValues, some Equatable>) {
-            if shown[keyPath: field] != nextValues[keyPath: field] { values[keyPath: field] = nextValues[keyPath: field] }
-        }
-        take(\.startDayKey); take(\.dueAt); take(\.remindAt); take(\.recurrence); take(\.estimatedMinutes); take(\.quantityGoal)
-        if shown.activeRecurrence != nil, nextValues.activeRecurrence == nil {
-            // It goes on with the dates of the day it was on.
-            (values.dueAt, values.remindAt) = (shown.dueAt, shown.remindAt)
-        }
-        let message = String(format: AppStrings.localized("project.undo.taskFormat"), task.title, change.message)
-        let actionName = String(format: AppStrings.localized("undo.task.attributeFormat"), task.title, change.name)
-        guard TaskAttributeChipsView.save(
-            values: values,
-            forTaskID: task.id,
-            in: context,
-            name: actionName,
-            toastMessage: message
-        ) else { return false }
+        guard let taskID = context.applyAttributes(nextValues, toTaskID: shownTaskID) else { return false }
         if store.isTaskDetailRouteValid(shownTaskID) == false {
             // Without a rule the day goes on as the task itself.
-            store.openTaskDetail(task.id, in: returnDestination, fromTask: store.openTaskPaths[returnDestination]?.last)
+            store.openTaskDetail(taskID, in: returnDestination, fromTask: store.openTaskPaths[returnDestination]?.last)
         }
         return true
     }
@@ -946,37 +909,5 @@ final class ProjectPageViewController: PageEditorViewController {
         let dayText = TaskAttributeFormatter.shortDayLabel(for: date, now: now)
         let timeText = TimeDisplayFormatter.hourMinute(date)
         return String(format: AppStrings.localized("project.completedAtFormat"), dayText, timeText)
-    }
-
-    /// The name of the changed attribute, and what it says now. A date says by itself
-    /// which one it is; the other values need the name.
-    private static func attributeChange(
-        from previous: TaskAttributeValues,
-        to next: TaskAttributeValues
-    ) -> (name: String, message: String) {
-        func change(_ nameKey: String, _ value: String?, isDate: Bool = false) -> (name: String, message: String) {
-            let name = AppStrings.localized(nameKey)
-            if isDate, let value { return (name, value) }
-            return (name, String(
-                format: AppStrings.localized("project.undo.attributeFormat"),
-                name, value ?? AppStrings.localized("project.undo.clearedAttribute")
-            ))
-        }
-        if previous.startDayKey != next.startDayKey {
-            return change("task.attr.start", TaskAttributeFormatter.startDayText(dayKey: next.startDayKey), isDate: true)
-        }
-        if previous.dueAt != next.dueAt {
-            return change("task.attr.due", next.dueAt.map { TaskAttributeFormatter.dueText(date: $0) }, isDate: true)
-        }
-        if previous.remindAt != next.remindAt {
-            return change("task.attr.remind", next.remindAt.map { TaskAttributeFormatter.reminderText(date: $0) }, isDate: true)
-        }
-        if previous.recurrence != next.recurrence {
-            return change("task.attr.repeat", TaskAttributeFormatter.recurrenceText(draft: next.recurrence))
-        }
-        if previous.estimatedMinutes != next.estimatedMinutes {
-            return change("task.attr.estimate", TaskAttributeFormatter.estimateText(minutes: next.estimatedMinutes))
-        }
-        return change("task.attr.quantity", next.quantityGoal.map { TaskAttributeFormatter.quantityText(goal: $0) })
     }
 }

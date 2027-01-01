@@ -110,7 +110,7 @@ final class ProjectPageViewController: PageEditorViewController {
         dayToCome == nil ? store.rowActionTarget(for: task).actionTask : task
     }
 
-    init(context: SceneContext, task: TaskNode, day: String?, returnDestination: TimeTrackerStore.DesktopDestination) {
+    init(context: SceneContext, task: TaskNode, day: String? = nil, returnDestination: TimeTrackerStore.DesktopDestination) {
         taskID = task.id
         openedDay = day
         self.returnDestination = returnDestination

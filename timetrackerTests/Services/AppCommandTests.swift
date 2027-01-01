@@ -81,7 +81,7 @@ struct AppCommandTests {
 
         func offeredTask(for taskID: UUID?) -> UUID? {
             scene.presentationRouter.presentManualTime(taskID: taskID, using: scene.store)
-            guard case let .manualTime(draft)? = scene.presentationRouter.sheet?.content else { return nil }
+            guard case let .manualTime(draft, _)? = scene.presentationRouter.sheet?.content else { return nil }
             scene.presentationRouter.sheet = nil
             return draft.taskID
         }

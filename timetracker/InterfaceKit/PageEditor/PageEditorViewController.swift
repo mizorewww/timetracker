@@ -577,9 +577,12 @@ class PageEditorViewController: ListViewController {
             from: lines,
             isUndo: context.undoManager?.isUndoing == true
         )
+        // Blank lines at the end go, other than the one with the caret.
         let focus = caret(in: restored) ?? caretBeforeRemovedLine(in: restored)
+        let kept = Set(restored.cleaningEmptyDrafts(keeping: nil).map(\.id))
         let error = edit(
-            restored.cleaningEmptyDrafts(keeping: focus?.id), focus: focus, discarding: discarding, name: step.name, restores: true
+            restored.filter { kept.contains($0.id) || $0.id == focus?.id },
+            focus: focus, discarding: discarding, name: step.name, restores: true
         )
         if let error { throw error }
     }

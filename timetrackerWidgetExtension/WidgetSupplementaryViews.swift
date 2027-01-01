@@ -2,7 +2,7 @@ import AppIntents
 import SwiftUI
 import WidgetKit
 
-/// What runs, and once nothing does what to start.
+/// What runs, and once nothing does what to start. Only Stop is ever at the trailing edge.
 struct SmallWidgetContent: View {
     @Environment(\.widgetContentMargins) private var margins
     let snapshot: WidgetSnapshot
@@ -12,7 +12,7 @@ struct SmallWidgetContent: View {
         VStack(spacing: 0) {
             if let frame = snapshot.frame(at: date), frame.isIdle, frame.taskIDs.isEmpty == false {
                 ForEach(0 ..< WidgetFrame.taskCount, id: \.self) { index in
-                    WidgetTaskButton(snapshot: snapshot, index: index, date: date, isAlone: true) { task in
+                    WidgetTaskButton(snapshot: snapshot, index: index, date: date) { task in
                         HStack(spacing: 6) {
                             Image(systemName: "play.fill")
                                 .foregroundStyle(Color(hex: task.colorHex) ?? .accentColor)
@@ -20,19 +20,15 @@ struct SmallWidgetContent: View {
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                     }
+                    .padding(.trailing, WidgetTimers.stopWidth + 6)
+                    .background { WidgetBlank() }
                 }
             } else {
-                WidgetTimers(snapshot: snapshot, date: date)
+                WidgetTimers(snapshot: snapshot, date: date, isAlone: true)
             }
         }
         .padding(.horizontal, margins.leading)
         .padding(.vertical, 10)
-        .overlay {
-            // The other of the two may still be seen.
-            if snapshot.isSettled(at: date, \.isIdle) == false {
-                InertButton { Color.clear.contentShape(Rectangle()) }
-            }
-        }
     }
 }
 
@@ -102,57 +98,55 @@ private struct WidgetTaskButton<Label: View>: View {
     let snapshot: WidgetSnapshot
     let index: Int
     let date: Date
-    /// On the small widget, where the timers are drawn instead while something runs.
-    var isAlone = false
     @ViewBuilder let label: (WidgetRecentTaskSnapshot) -> Label
 
     var body: some View {
-        let id = snapshot.frame(at: date)?.starts(index)
-        let isSettled = snapshot.isSettled(at: date) { $0.starts(index) } && (isAlone == false || snapshot.isSettled(at: date, \.isIdle))
-        if let task = snapshot.recentTasks.first(where: { $0.taskID == id }), isSettled {
+        let frame = snapshot.frame(at: date)
+        let task = snapshot.recentTasks.first { $0.taskID == frame?.taskIDs.dropFirst(index).first }
+        if let task, frame?.starts(index) != nil, snapshot.isSettled(at: date, { $0.starts(index) }) {
             WidgetActionButton(intent: WidgetStartTimerIntent(taskID: task.taskID.uuidString)) { isPressed in
                 label(task).contentShape(Rectangle()).opacity(isPressed ? 0.4 : 1)
             }
             .accessibilityLabel(Text(String.localizedStringWithFormat(localized("widget.action.startTaskFormat"), task.title)))
+        } else if let task {
+            InertButton { label(task).opacity(0.5) }
         } else {
-            InertButton {
-                if let task = snapshot.recentTasks.first(where: { $0.taskID == id }) {
-                    label(task).opacity(0.5)
-                } else {
-                    Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
-                }
-            }
+            WidgetBlank()
         }
     }
 }
 
 /// The timers that run, each with its Stop.
 private struct WidgetTimers: View {
-    private static let stopWidth: CGFloat = 44
+    static let stopWidth: CGFloat = 44
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let snapshot: WidgetSnapshot
     let date: Date
+    /// On the small widget, where the tasks to start were or will be in place of the titles.
+    var isAlone = false
 
     var body: some View {
-        let rows = snapshot.frame(at: date)?.rows ?? []
-        let hiddenCount = snapshot.activeTimers.count - rows.count { $0 != nil && $0?.stoppedAt == nil }
+        let frame = snapshot.frame(at: date)
+        let rows = (frame?.rows ?? []).map {
+            $0.flatMap { $0.isUndone || ($0.stoppedAt ?? .distantFuture) <= date.addingTimeInterval(-WidgetFrame.hold) ? nil : $0 }
+        }
+        let hiddenCount = snapshot.activeTimers.count - rows.indices.count { frame?.stops($0) != nil }
         VStack(alignment: .leading, spacing: 0) {
             // Each has half the height, so that a finger that misses one does not stop the other.
             ForEach(rows.indices, id: \.self) { index in
                 Group {
-                    if let slot = rows[index], slot.stoppedAt == nil {
+                    if let slot = rows[index] {
                         row(slot, canStop: snapshot.isSettled(at: date) { $0.stops(index) })
-                    } else if let slot = rows[index] {
-                        InertButton { row(slot, canStop: false).contentShape(Rectangle()) }
                     } else if index == 0, rows.allSatisfy({ $0 == nil }) {
                         Label(localized("widget.empty.title"), systemImage: "timer")
                             .font(.caption.weight(.medium))
                             .foregroundStyle(.secondary)
                     } else {
-                        InertButton { Color.clear.contentShape(Rectangle()) }
+                        Color.clear
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                .overlay { if frame?.stops(index) == nil { WidgetBlank() } }
             }
             if hiddenCount > 0 {
                 Text(TimersText.more(hiddenCount))
@@ -181,6 +175,8 @@ private struct WidgetTimers: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .fixedSize(horizontal: false, vertical: true)
+            .frame(maxHeight: .infinity)
+            .overlay { if isAlone { WidgetBlank() } }
             stop(slot, canStop: canStop)
         }
     }
@@ -244,6 +240,13 @@ private struct WidgetTimers: View {
         } else {
             Text(slot.timer.startedAt, style: .timer)
         }
+    }
+}
+
+/// A place where a tap does nothing, not even open the app.
+private struct WidgetBlank: View {
+    var body: some View {
+        InertButton { Color.clear.contentShape(Rectangle()) }
     }
 }
 

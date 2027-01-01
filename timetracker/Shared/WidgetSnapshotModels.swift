@@ -24,83 +24,92 @@ nonisolated struct WidgetSnapshot: Codable, Equatable, Sendable {
     }
 
     /// A tap does what the newest frame has in that place, but the picture may still be an older one.
-    /// So a place does something only once it is the same in every picture that can be seen.
-    func isSettled(at date: Date, _ action: (WidgetFrame) -> some Equatable) -> Bool {
+    /// One start or stop puts nothing else where something could be tapped; what several did waits.
+    func isSettled(at date: Date, _ action: (WidgetFrame) -> UUID?) -> Bool {
         guard let frame = frame(at: date),
               let oldest = frames.lastIndex(where: { $0.from <= date.addingTimeInterval(-WidgetFrame.hold) })
         else { return false }
-        return frames[oldest...].allSatisfy { $0.from > date || action($0) == action(frame) }
+        return frames[oldest...].allSatisfy { $0.from > date || action($0) == nil || action($0) == action(frame) }
     }
 }
 
 /// What the widget shows from a time on: the timers in their rows, and beside them, or on the
 /// small one instead of them, the tasks to start. Neither ever takes a place of the other.
 nonisolated struct WidgetFrame: Codable, Equatable, Sendable {
-    /// For how long a picture from before can be seen: it was 11 seconds at most.
+    /// For how long a picture from before can be seen: it was 11 seconds at most, unless the app was open.
     static let hold: TimeInterval = 20
     static let taskCount = 3
 
     var from: Date
+    /// One that stopped stays until another timer needs the row, but is drawn only for `hold`.
     var rows = [TimerSlot?](repeating: nil, count: TimerSlot.count)
     var taskIDs: [UUID] = []
+    /// The best ones when `taskIDs` were chosen.
+    var ranked: [UUID] = []
+    /// Those that are timed, the longest first.
+    var busyTaskIDs: [UUID] = []
 
     var isIdle: Bool {
-        rows.allSatisfy { $0?.stoppedAt != nil || $0 == nil }
+        rows.indices.allSatisfy { stops($0) == nil }
     }
 
+    /// The task whose timer stops there.
     func stops(_ row: Int) -> UUID? {
-        rows[row].flatMap { $0.stoppedAt == nil ? $0.id : nil }
+        rows[row].flatMap { $0.stoppedAt == nil ? $0.timer.taskID : nil }
     }
 
     func starts(_ index: Int) -> UUID? {
-        taskIDs.indices.contains(index) ? taskIDs[index] : nil
+        taskIDs.indices.contains(index) && busyTaskIDs.contains(taskIDs[index]) == false ? taskIDs[index] : nil
     }
 
     /// The frames after those in `old`, in which `known` ran. `endedAt` has no date for a timer that was undone.
+    /// `current` is the task that a start of one of any day times today.
     static func frames(
         after old: [WidgetFrame], known: Set<UUID>, running: [WidgetTimerSnapshot], endedAt: [UUID: Date],
-        suggestions: [SystemSurfaceSuggestionSlot], now: Date
+        suggestions: [SystemSurfaceSuggestionSlot], now: Date, current: (UUID) -> UUID?
     ) -> [WidgetFrame] {
         var frames = old.filter { $0.from <= now }
         frames.removeFirst(frames.lastIndex { $0.from <= now.addingTimeInterval(-hold) } ?? 0)
-        var frame = frames.last ?? WidgetFrame(from: now)
-        // One that was stopped gives its row up.
-        let stopped = frame.rows.compactMap { $0.map { $0.stoppedAt ?? endedAt[$0.id] ?? now } }.map { $0.addingTimeInterval(hold) }
-        for date in Set([now] + suggestions.map(\.from) + stopped).filter({ $0 >= now }).sorted() {
-            frame.from = date
-            frame.keepRows(of: running, endedAt: endedAt)
-            // The newest is always there; one that had no room waits for a free row.
-            for timer in running.reversed() where frame.rows.contains(where: { $0?.id == timer.id }) == false {
-                frame.add(timer, isNew: known.contains(timer.id) == false)
-            }
-            // A task that is still suggested keeps its place; another takes the place of the one that went.
-            let ranked = suggestions.last { $0.from <= date }?.taskIDs.prefix(taskCount) ?? []
-            frame.taskIDs = ranked.keepingPlaces(of: frame.taskIDs)
-            if frame.rows != frames.last?.rows || frame.taskIDs != frames.last?.taskIDs { frames.append(frame) }
+        let before = frames.last ?? WidgetFrame(from: now)
+        let isChanged = known != Set(running.map(\.id))
+        var frame = before
+        for (row, slot) in before.rows.enumerated() where before.stops(row) != nil {
+            let timer = running.first { $0.id == slot?.id }, end = slot.flatMap { endedAt[$0.id] }
+            if let timer { frame.rows[row]?.timer = timer }
+            frame.rows[row]?.stoppedAt = timer == nil ? end ?? now : nil
+            frame.rows[row]?.isUndone = timer == nil && end == nil
+        }
+        for timer in running.reversed() where isChanged && frame.rows.contains(where: { $0?.id == timer.id }) == false {
+            let free = before.rows.indices.filter { frame.stops($0) == nil }
+            // Not where another Stop was until this change, unless there is no other row.
+            let row = free.first { frame.rows[$0]?.timer.taskID == timer.taskID }
+                ?? free.filter { before.stops($0) == nil }
+                .min { frame.rows[$0]?.stoppedAt ?? .distantPast < frame.rows[$1]?.stoppedAt ?? .distantPast }
+                ?? (frame.isIdle ? free.first : nil)
+            if let row { frame.rows[row] = TimerSlot(timer: timer) }
+        }
+        frame.busyTaskIDs = running.compactMap { current($0.taskID) }
+        for hour in suggestions {
+            frame.from = hour.from
+            // A start or a stop leaves the tasks where they are.
+            frame.suggest(hour.taskIDs, keepsAll: isChanged && hour.from <= now, current: current)
+            frames.append(frame)
         }
         return frames
     }
 
-    private mutating func keepRows(of running: [WidgetTimerSnapshot], endedAt: [UUID: Date]) {
-        rows = rows.map { slot in
-            guard var slot else { return nil }
-            if let timer = running.first(where: { $0.id == slot.id }) { return TimerSlot(timer: timer) }
-            slot.stoppedAt = slot.stoppedAt ?? endedAt[slot.id]
-            return slot.stoppedAt.flatMap { $0.addingTimeInterval(Self.hold) > from ? slot : nil }
+    /// A task that is timed keeps its place, and so does one that is still among the best.
+    private mutating func suggest(_ best: [UUID], keepsAll: Bool, current: (UUID) -> UUID?) {
+        let top = Array(best.prefix(Self.taskCount))
+        let keepsAll = keepsAll || top == ranked
+        ranked = top
+        taskIDs = taskIDs.map { current($0) ?? $0 }
+        let kept = taskIDs.filter { busyTaskIDs.contains($0) || (keepsAll ? current($0) != nil : top.contains($0)) }
+        taskIDs = (kept + best.filter { kept.contains($0) == false }).prefix(Self.taskCount).keepingPlaces(of: taskIDs)
+        // With nothing left to start, the one that has been timed longest gives its place up.
+        if taskIDs.allSatisfy(busyTaskIDs.contains), let next = best.first, let longest = busyTaskIDs.compactMap(taskIDs.firstIndex).first {
+            taskIDs[longest] = next
         }
-    }
-
-    private mutating func add(_ timer: WidgetTimerSnapshot, isNew: Bool) {
-        let free = rows.firstIndex { $0 == nil }
-        guard isNew else {
-            if let free { rows[free] = TimerSlot(timer: timer) }
-            return
-        }
-        let oldest = rows.indices.min { rows[$0]?.timer.startedAt ?? from < rows[$1]?.timer.startedAt ?? from }
-        guard let row = rows.firstIndex(where: { $0?.stoppedAt != nil }) ?? free
-            ?? oldest.flatMap({ rows[$0]!.timer.startedAt < timer.startedAt ? $0 : nil })
-        else { return }
-        rows[row] = TimerSlot(timer: timer)
     }
 }
 

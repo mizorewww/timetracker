@@ -338,6 +338,11 @@ final class ProjectPageViewController: PageEditorViewController {
             presenter: self,
             onToggleCompletion: { [weak self] in
                 guard let self, let latest = store.task(for: taskID) else { return }
+                if dayToCome != nil, let title = TaskTrackingObstacle.futureDay.dayTitle {
+                    return context.feedbackRouter.present(
+                        title: title, message: AppStrings.localized(TaskTrackingObstacle.futureDay.rawValue)
+                    )
+                }
                 TaskActions.toggleCompleted([latest], in: context)
             },
             onTitleChange: { [weak self] text in

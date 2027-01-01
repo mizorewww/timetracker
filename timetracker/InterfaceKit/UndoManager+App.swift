@@ -204,7 +204,7 @@ extension SceneContext {
     ) {
         func dated(_ text: String) -> String {
             guard let day, Calendar.current.isDateInToday(day) == false else { return text }
-            return String(format: AppStrings.localized("undo.otherDayFormat"), text, TaskAttributeFormatter.dateText(for: day))
+            return String(format: AppStrings.localized("undo.otherDayFormat"), text, TaskAttributeFormatter.shortDayLabel(for: day, namesWeekdays: false))
         }
         undoManager?.record(
             name: dated(name), owner: store, message: message.map(dated), showsToast: showsToast

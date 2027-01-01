@@ -6,6 +6,8 @@ import Foundation
 nonisolated struct TimelineLanePlacement: Equatable, Sendable {
     let lane: Int
     let laneCount: Int
+    /// Those with the same number overlap, if only through others.
+    let group: Int
 }
 
 nonisolated enum TimelineLaneAssigner {
@@ -41,7 +43,7 @@ nonisolated enum TimelineLaneAssigner {
             rawLanes.append((lane, groupIndex))
         }
 
-        let placements = rawLanes.map { TimelineLanePlacement(lane: $0.lane, laneCount: laneCounts[$0.group]) }
+        let placements = rawLanes.map { TimelineLanePlacement(lane: $0.lane, laneCount: laneCounts[$0.group], group: $0.group) }
         return (placements, clusterGaps)
     }
 }
@@ -62,7 +64,8 @@ nonisolated struct TimelineElasticAxis: Equatable, Sendable {
         anchorDates: [Date],
         pointsPerSecond: CGFloat,
         compressedBreaks: [(interval: DateInterval, extent: CGFloat)] = [],
-        minimumSpans: [(interval: DateInterval, minimumExtent: CGFloat)] = []
+        minimumSpans: [(interval: DateInterval, minimumExtent: CGFloat)] = [],
+        comparedGroups: [[DateInterval]] = []
     ) {
         let sortedDates = Set(anchorDates).sorted()
         guard sortedDates.count >= 2 else {
@@ -94,6 +97,26 @@ nonisolated struct TimelineElasticAxis: Equatable, Sendable {
             for step in steps {
                 extents[step] *= scale
             }
+        }
+        // A longer one of a group is as high as every shorter one: it grows where that one is not.
+        let pairs = comparedGroups.flatMap { group in
+            group.flatMap { long in group.filter { $0.duration < long.duration }.map { (long, $0) } }
+        }.compactMap { long, short -> (long: Range<Int>, short: Range<Int>)? in
+            guard let start = index[long.start], let end = index[long.end], let from = index[short.start], let to = index[short.end] else { return nil }
+            return (start ..< end, from ..< to)
+        }
+        // Seldom more than a few rounds.
+        for _ in 0 ..< 20 {
+            var isSettled = true
+            for (long, short) in pairs {
+                let missing = extents[short].reduce(0, +) - extents[long].reduce(0, +)
+                guard missing > 0.5 else { continue }
+                isSettled = false
+                let steps = long.filter { short.contains($0) == false }
+                let scale = 1 + missing / steps.reduce(0) { $0 + extents[$1] }
+                for step in steps { extents[step] *= scale }
+            }
+            if isSettled { break }
         }
         dates = sortedDates
         offsets = extents.reduce(into: [CGFloat(0)]) { $0.append($0.last! + $1) }

@@ -284,6 +284,8 @@ struct TaskActions {
             }
         }
         guard let message else { return delete() }
+        // What is being typed is a step before this one, and gets no focus back from the alert.
+        presenter.view.window?.endEditing(true)
         presenter.confirm(title: title, message: message, actionTitle: AppStrings.delete, action: delete)
     }
 

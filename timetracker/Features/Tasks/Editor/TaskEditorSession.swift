@@ -40,7 +40,7 @@ final class TaskEditorSession {
     func save(
         returnDestination: TimeTrackerStore.DesktopDestination? = nil, selectsSavedTask: Bool = true
     ) throws -> UUID {
-        let saved = draft.normalized(over: stored)
+        let saved = draft.normalized()
         let taskID = try store.saveTaskDraft(
             draft, from: stored, returnDestination: returnDestination, selectsSavedTask: selectsSavedTask
         ).taskID

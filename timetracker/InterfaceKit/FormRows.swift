@@ -172,7 +172,7 @@ extension ListRow {
         step: Int = 1,
         onChange: @escaping (Int) -> Void
     ) -> ListRow {
-        control(id: id, title: title, subtitle: subtitle, make: { UIStepper() }, update: { (stepper: UIStepper) in
+        control(id: id, title: title, subtitle: subtitle, make: { RowStepper() }, update: { stepper in
             stepper.minimumValue = Double(range.lowerBound)
             stepper.maximumValue = Double(range.upperBound)
             stepper.stepValue = Double(step)
@@ -393,6 +393,15 @@ final class TitledControlView<Control: UIView>: UIStackView {
     @available(*, unavailable)
     required init(coder _: NSCoder) {
         fatalError("init(coder:) is not supported")
+    }
+
+    /// Also where it is no row of a list. In a sheet it takes the margins beside it.
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        rowTarget(at: point, hit: super.hitTest(point, with: event))
+    }
+
+    override func point(inside point: CGPoint, with _: UIEvent?) -> Bool {
+        bounds.insetBy(dx: -16, dy: 0).contains(point)
     }
 
     private func updateAxis() {

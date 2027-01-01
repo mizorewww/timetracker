@@ -204,7 +204,7 @@ extension SceneContext {
     ) {
         func dated(_ text: String) -> String {
             guard let day, Calendar.current.isDateInToday(day) == false else { return text }
-            return String(format: AppStrings.localized("undo.otherDayFormat"), text, TaskAttributeFormatter.dateText(for: day))
+            return String(format: AppStrings.localized("undo.otherDayFormat"), text, TaskAttributeFormatter.shortDayLabel(for: day, namesWeekdays: false))
         }
         undoManager?.record(
             name: dated(name), owner: store, message: message.map(dated), showsToast: showsToast
@@ -271,6 +271,15 @@ extension SceneContext {
             refusal: AppStrings.localized("undo.refused.recordChanged")
         ) { try $0.restoreRecordChange(change) }
         return true
+    }
+
+    /// Writes what was typed for a record to that one, as a step to undo.
+    func saveNote(_ typed: UnfinishedDrafts.Note) {
+        let title = store.ledgerDomainStore.segment(for: typed.id).map(store.displayTitle) ?? ""
+        performRecordChange(name: String(format: AppStrings.localized("undo.record.noteFormat"), title)) { store in
+            // A timer that went on outside has a new record.
+            try store.setSegmentNote(store.timeRepository?.currentSegmentID(typed.id) ?? typed.id, note: typed.text)
+        }
     }
 
     /// Checks something off, or on again. The message is made after that. Undo writes back the exact prior times
@@ -343,7 +352,7 @@ extension SceneContext {
         name: String,
         toastMessage: String? = nil
     ) -> Bool {
-        let savedDraft = draft.normalized(over: stored)
+        let savedDraft = draft.normalized()
         guard savedDraft.hasChanges(from: stored) else { return true }
         // Clearing the goal deletes its amounts, which the draft does not hold.
         let clearedEntryIDs = stored.quantityGoal != nil && savedDraft.quantityGoal == nil

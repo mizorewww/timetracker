@@ -29,11 +29,11 @@ enum TaskAttributeSheetPresenter {
     ) {
         let width = controller.view.bounds.width > 0 ? controller.view.bounds.width : 390
         let size = contentView.systemLayoutSizeFitting(
-            CGSize(width: width - 32, height: UIView.layoutFittingCompressedSize.height),
+            CGSize(width: width, height: UIView.layoutFittingCompressedSize.height),
             withHorizontalFittingPriority: .required,
             verticalFittingPriority: .fittingSizeLevel
         )
-        let target = CGSize(width: 400, height: max(minimumHeight, size.height + 28))
+        let target = CGSize(width: 400, height: max(minimumHeight, size.height))
         if abs(controller.preferredContentSize.height - target.height) > 2 {
             controller.preferredContentSize = target
             controller.navigationController?.sheetPresentationController?.invalidateDetents()
@@ -65,15 +65,16 @@ class TaskAttributeSheetViewController: UIViewController, UIAdaptivePresentation
         if isChanged { save() }
     }
 
-    func scrollAttributeContent(_ content: UIView) {
+    func scrollAttributeContent(_ content: UIStackView) {
         let scrollView = UIScrollView()
         scrollView.pin(to: view)
         scrollView.addSubview(content)
+        content.isLayoutMarginsRelativeArrangement = true
+        content.insetsLayoutMarginsFromSafeArea = false
+        content.directionalLayoutMargins = .init(top: 8, leading: 16, bottom: 20, trailing: 16)
         content.snp.makeConstraints { make in
-            make.directionalEdges.equalTo(scrollView.contentLayoutGuide).inset(
-                NSDirectionalEdgeInsets(top: 8, leading: 16, bottom: 20, trailing: 16)
-            )
-            make.width.equalTo(scrollView.frameLayoutGuide).offset(-32)
+            make.edges.equalTo(scrollView.contentLayoutGuide)
+            make.width.equalTo(scrollView.frameLayoutGuide)
         }
     }
 }

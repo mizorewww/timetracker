@@ -27,7 +27,8 @@ final class RootViewController: UIViewController {
         guard let field = viewIfLoaded?.window?.firstResponder, let typed = field.undoManager,
               typed !== context.undoManager, typed.canUndo
         else { return }
-        if let save = (field as? FormTextView)?.onEndTyping { save() } else { field.resignFirstResponder() }
+        // `field` may be the editor inside a text field, which cannot give up the focus itself.
+        if let save = (field as? FormTextView)?.onEndTyping { save() } else { viewIfLoaded?.window?.endEditing(true) }
     }
 
     init(context: SceneContext) {

@@ -33,9 +33,9 @@ struct AppDeepLinkTests {
     func settingsLinkPresentsSettingsWithoutChangingThePage() {
         let store = TimeTrackerStore()
         store.desktopDestination = .tasks
-        let router = AppPresentationRouter(feedbackRouter: AppSceneFeedbackRouter())
+        let scene = SceneContext(testing: store), router = scene.presentationRouter
 
-        let disposition = store.handleDeepLink(settingsURL, presentationRouter: router)
+        let disposition = scene.handleDeepLink(settingsURL)
 
         #expect(disposition == .handled)
         guard case .settings? = router.sheet?.content else {
@@ -48,10 +48,10 @@ struct AppDeepLinkTests {
     @Test
     func settingsLinkWaitsWhileAnotherSheetIsPresented() {
         let store = TimeTrackerStore()
-        let router = AppPresentationRouter(feedbackRouter: AppSceneFeedbackRouter())
+        let scene = SceneContext(testing: store), router = scene.presentationRouter
         router.present(.startTaskPicker)
 
-        let disposition = store.handleDeepLink(settingsURL, presentationRouter: router)
+        let disposition = scene.handleDeepLink(settingsURL)
 
         #expect(disposition == .deferred)
         guard case .startTaskPicker? = router.sheet?.content else {

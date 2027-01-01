@@ -19,6 +19,8 @@ final class PageNavigationController: UINavigationController, UINavigationContro
         for name in [
             Notification.Name.NSUndoManagerDidCloseUndoGroup, .NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange,
             .undoManagerDidForgetStep, UITextField.textDidEndEditingNotification, UITextView.textDidEndEditingNotification,
+            // The step of a line is named after what is in it.
+            UITextView.textDidChangeNotification,
         ] {
             NotificationCenter.default.addObserver(self, selector: #selector(undoHistoryDidChange), name: name, object: nil)
         }

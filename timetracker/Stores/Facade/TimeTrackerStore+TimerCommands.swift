@@ -18,7 +18,7 @@ extension TimeTrackerStore {
         onItsDay: Bool = false,
         alongside: Bool = false
     ) throws -> Bool {
-        finishRecentlyStoppedTimer(saveDraft: true)
+        recentlyStoppedTimer = nil
         return try performLedgerCommand {
             try StoreScopedTimerCommandCoordinator(session: $0)
                 .start(taskID: taskID, source: source, onItsDay: onItsDay, alongside: alongside)
@@ -55,7 +55,7 @@ extension TimeTrackerStore {
     /// In the app a change can be undone for as long as it is the latest one.
     @discardableResult
     func undoTimerChange(_ change: TimerChange) throws -> LedgerCommandResult {
-        finishRecentlyStoppedTimer(saveDraft: true)
+        recentlyStoppedTimer = nil
         return try performLedgerCommand {
             try StoreScopedTimerCommandCoordinator(session: $0).undo(change, within: .infinity)
         }
@@ -82,25 +82,7 @@ extension TimeTrackerStore {
     }
 
     func recordRecentlyStopped(segmentID: UUID) {
-        finishRecentlyStoppedTimer(saveDraft: true)
         guard let segment = ledgerDomainStore.segment(for: segmentID) else { return }
         recentlyStoppedTimer = RecentlyStoppedTimer(segmentID: segment.id, stoppedAt: segment.endedAt ?? Date())
-    }
-
-    /// Ends the in-memory post-stop prompt. When `saveDraft` is true, any typed
-    /// text differing from the note of its record is written to `session.note`.
-    func finishRecentlyStoppedTimer(saveDraft: Bool) {
-        // The task may be done or gone by now. The note is kept all the same.
-        guard let stopped = recentlyStoppedTimer else { return }
-        let record = ledgerDomainStore.segment(for: stopped.segmentID)
-        let draft = recentlyStoppedDraftNote
-        recentlyStoppedTimer = nil
-        recentlyStoppedDraftNote = nil
-        guard saveDraft, let draft, let record, UserText.note(draft) != UserText.note(ledgerDomainStore.session(for: record.sessionID)?.note) else { return }
-        do {
-            try setSegmentNote(record.id, note: draft)
-        } catch {
-            logUnpresentedFailure("Post-stop note save", error)
-        }
     }
 }

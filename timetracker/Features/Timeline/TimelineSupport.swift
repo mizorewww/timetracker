@@ -458,6 +458,7 @@ final class TimelinePlanActions {
             (body, nameKey) = (text("timeline.undo.movedFormat", place), "undo.timeline.movedFormat")
         }
         if change.isRenamed {
+            if body != nil { nameKey = "undo.timeline.scheduledFormat" }
             body = body.map { text("timeline.undo.renamedAndFormat", $0.prefix(1).lowercased(with: AppStrings.resolvedLocale) + $0.dropFirst()) } ?? text("timeline.undo.renamed")
         }
 

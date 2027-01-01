@@ -130,14 +130,14 @@ nonisolated struct TaskRecurrenceFacts {
 
     /// Whose timer that of `taskID` is: its own, or that of another day of the same repeating task, which
     /// may run past midnight. It is one task, with one timer.
-    func runningTaskID(for taskID: UUID, among running: [UUID]) -> UUID? {
+    func runningTaskID(for taskID: UUID, among running: some Collection<UUID>) -> UUID? {
         running.contains(taskID) ? taskID : running.first { repeatingTaskID(for: $0) == repeatingTaskID(for: taskID) }
     }
 
     /// The one rule for which task a start of `taskID` times: of a repeating one that of today, unless another
     /// day still runs. `days` are those whose timer goes on when it was stopped moments ago.
     /// `onItsDay` is for a page of an earlier day, which means that day alone.
-    func timerTarget(for taskID: UUID, onItsDay: Bool, running: [UUID]) -> (taskID: UUID, days: Set<UUID>) {
+    func timerTarget(for taskID: UUID, onItsDay: Bool, running: some Collection<UUID>) -> (taskID: UUID, days: Set<UUID>) {
         let latest = workTaskID(for: taskID), repeating = repeatingTaskID(for: taskID)
         if onItsDay, taskID != latest, taskID != repeating { return (taskID, [taskID]) }
         let days = occurrencesByTemplateID[repeating].map { $0.values.map(\.generatedTaskID) } ?? []

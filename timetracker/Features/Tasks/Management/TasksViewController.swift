@@ -418,11 +418,11 @@ final class TasksViewController: SearchableListViewController {
         let now = Date(), dueAt = store.dueDate(of: actionTask)
         // Only a start day still ahead matters here.
         let startDayKey = displayTask.startDayKey.flatMap { $0 > TaskAttributeFormatter.todayDayKey(now: now) ? $0 : nil }
-        let detail = actionTask.isCompleted ? openDetails[rowID] ?? "" : ([
-            showsParentPath ? identity.parentPath : nil,
-        ] + TaskAttributeFormatter.goalTexts(of: displayTask, actionTask: actionTask, in: store) + [
+        let detail = actionTask.isCompleted ? openDetails[rowID] ?? "" : (TaskAttributeFormatter.details(
+            of: displayTask, actionTask: actionTask, due: dueAt.map { TaskAttributeFormatter.dueText(date: $0, now: now) },
+            parentPath: showsParentPath ? identity.parentPath : nil, in: store
+        ) + [
             TaskAttributeFormatter.startDayText(dayKey: startDayKey, now: now),
-            dueAt.map { TaskAttributeFormatter.dueText(date: $0, now: now) },
             TaskAttributeFormatter.plannedText(starts: plannedLines[displayTask.id]?.compactMap(\.startsAt) ?? [], now: now),
         ]).compactMap(\.self).joined(separator: " · ")
         openDetails[rowID] = detail

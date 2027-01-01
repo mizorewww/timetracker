@@ -179,7 +179,8 @@ final class TaskLineRowView: UIView {
         if isSelecting, isAX == false, titleLabel.bounds.height > 0, titleLabel.bounds.height < titleLabel.font.lineHeight * 1.5 {
             titleLabel.numberOfLines = 1
         }
-        detailLabel.numberOfLines = isAX ? 0 : 1
+        // What was written last has room there.
+        detailLabel.numberOfLines = isAX ? 0 : shown?.isInsertable == true ? 2 : 1
         // Large words beside the title would leave it no width.
         if isAX, noteStack.superview !== textStack {
             textStack.addArrangedSubview(noteStack)

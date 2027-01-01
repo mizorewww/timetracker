@@ -384,16 +384,22 @@ nonisolated enum TaskAttributeFormatter {
 
     /// How often the task repeats, whether the day it acts on was skipped, and how much of its goal is done then.
     @MainActor
-    static func goalTexts(of task: TaskNode, actionTask: TaskNode?, in store: TimeTrackerStore) -> [String?] {
+    static func details(
+        of task: TaskNode, actionTask: TaskNode?, due: String?, lastNote: String? = nil, parentPath: String?, in store: TimeTrackerStore
+    ) -> [String?] {
         let recurrence = store.recurrenceSummary(forTemplateTaskID: store.repeatingTaskID(for: task.id))
         return [
-            otherDayRunningText(of: actionTask, in: store),
-            recurrence?.isEnabled == true ? recurrence?.summaryText : nil,
+            due,
+            running,
+            lastNote.map { String(format: AppStrings.localized("page.meta.lastNoteFormat"), $0) },
+            parentPath,
+            running == nil && lastNote == nil && recurrence?.isEnabled == true ? recurrence?.summaryText : nil,
             actionTask.flatMap(store.occurrenceSkip).flatMap { $0.isSkipped ? skippedText(dayKey: $0.dayKey) : nil },
             quantityText(of: [actionTask, task], in: store),
         ]
     }
 
+        let running = otherDayRunningText(of: actionTask, in: store)
     /// Today is not named.
     private static func skippedText(dayKey: String) -> String {
         otherDayText(dayKey: dayKey).map { String(format: AppStrings.localized("task.recurrence.skipped.dayFormat"), $0) }

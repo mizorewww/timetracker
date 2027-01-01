@@ -152,8 +152,9 @@ final class DayPageViewController: PageEditorViewController {
             title: task.title,
             isCompleted: isToCome ? nil : false,
             colorHex: task.colorHex ?? ChecklistVisualSanitizer.defaultColor,
-            detail: (
-                [store.parentPath(for: task)] + TaskAttributeFormatter.goalTexts(of: task, actionTask: actionTask, in: store) + [due?.text]
+            detail: TaskAttributeFormatter.details(
+                of: task, actionTask: actionTask, due: due?.text, lastNote: store.lastStopped(forTaskID: (actionTask ?? task).id)?.note,
+                parentPath: store.parentPath(for: task), in: store
             ).compactMap { $0?.nilIfEmpty }.joined(separator: " · "),
             isLate: due?.isLate == true,
             timerKind: actionTask.flatMap { store.timerButtonKind(for: $0) },

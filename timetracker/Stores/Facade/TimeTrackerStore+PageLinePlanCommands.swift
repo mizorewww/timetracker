@@ -76,9 +76,9 @@ extension TimeTrackerStore {
         _ = pageLinesRevision
         _ = taskReadModelRevision
         let lines = pageLineDomainStore.lines.filter { $0.kind == .task && $0.dayKey.isEmpty == false && isShown($0) }
-        let lastDay = Dictionary(lines.compactMap { line in line.taskID.map { ($0, line.dayKey) } }, uniquingKeysWith: max)
+        let lastDay = Dictionary(lines.compactMap { line in line.taskID.map { (repeatingTaskID(for: $0), line.dayKey) } }, uniquingKeysWith: max)
         return lines
-            .filter { $0.dayKey < dayKey && ($0.taskID.flatMap { lastDay[$0] } ?? $0.dayKey) == $0.dayKey }
+            .filter { $0.dayKey < dayKey && ($0.taskID.flatMap { lastDay[repeatingTaskID(for: $0)] } ?? $0.dayKey) == $0.dayKey }
             .sorted { ($0.dayKey, $0.startsAt ?? .distantFuture, $0.sortOrder, $0.id) < ($1.dayKey, $1.startsAt ?? .distantFuture, $1.sortOrder, $1.id) }
     }
 
@@ -124,12 +124,15 @@ extension TimeTrackerStore {
     /// The one rule for when a task is due. The due date of a repeating one goes along with each of its days. Without a
     /// `dayKey` it is that of the latest day, or of the first to come.
     func dueDate(of task: TaskNode, on dayKey: String? = nil) -> Date? {
+        let repeating = self.task(for: repeatingTaskID(for: task.id)) ?? task
+        if let dueAt = task.dueAt, task.id != repeating.id { return dueAt }
+        return repeating.dueAt.map { dueDate($0, of: task, on: dayKey) }
+    }
+
+    /// What the due date of the repeating task is on a day of it.
+    func dueDate(_ dueAt: Date, of task: TaskNode, on dayKey: String? = nil) -> Date {
         let recurrence = taskDomainStore.recurrence, repeating = self.task(for: repeatingTaskID(for: task.id)) ?? task
-        guard task.dueAt == nil || task.id == repeating.id, let dueAt = repeating.dueAt,
-              let schedule = recurrence.rule(ofRepeating: repeating.id).flatMap(TaskRecurrenceSchedule.init(rule:))
-        else {
-            return task.dueAt ?? repeating.dueAt
-        }
+        guard let schedule = recurrence.rule(ofRepeating: repeating.id).flatMap(TaskRecurrenceSchedule.init(rule:)) else { return dueAt }
         let day = recurrence.occurrence(ofTask: task.id)?.occurrenceDayKey ?? dayKey.flatMap(schedule.latestOccurrence(onOrBefore:))
             ?? recurrence.latestOccurrence(of: repeating.id)?.occurrenceDayKey
             ?? schedule.occurrenceDayKeys(startingFrom: TaskAttributeFormatter.todayDayKey()).first { _ in true }

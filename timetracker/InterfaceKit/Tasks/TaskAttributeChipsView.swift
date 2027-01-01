@@ -11,6 +11,8 @@ final class TaskAttributeChipsView: UIView {
     /// False when it was refused, so that the chips show what they did before.
     var onChange: ((TaskAttributeValues) -> Bool)?
     var onToggleSkip: ((TaskOccurrenceSkip) -> Void)?
+    /// What is kept while the quantity goal is open, for a task that is not made yet.
+    var unfinishedForm: ((TaskQuantityGoalDraft?) -> UnfinishedDrafts.Form?)?
     /// What else a page can hold, offered by a chip of its own before the others.
     var addActions: [RowAction] = [] {
         didSet {
@@ -169,27 +171,6 @@ final class TaskAttributeChipsView: UIView {
         configure(values: TaskAttributeValues(draft: draft), context: context)
     }
 
-    /// Saves `values` to an existing task through `SceneContext.saveTask`.
-    @discardableResult
-    static func save(
-        values: TaskAttributeValues,
-        forTaskID taskID: UUID,
-        in sceneContext: SceneContext,
-        name: String,
-        toastMessage: String? = nil
-    ) -> Bool {
-        guard let task = sceneContext.store.task(for: taskID) else { return false }
-        let stored = sceneContext.store.editorDraft(for: task)
-        var draft = stored
-        values.applying(to: &draft)
-        return sceneContext.saveTask(
-            draft,
-            from: stored,
-            name: name,
-            toastMessage: toastMessage
-        )
-    }
-
     // MARK: - Appearance
 
     private func configureBaseChip(_ button: UIButton) {
@@ -278,7 +259,7 @@ final class TaskAttributeChipsView: UIView {
         )
 
         let dueText = values.dueAt.map { TaskAttributeFormatter.dueText(date: $0, now: now) }
-        let isOverdue = values.dueAt.map { TaskAttributeFormatter.isDueOverdue($0, now: now) } ?? false
+        let isOverdue = context.skip?.isSkipped != true && values.dueAt.map { TaskAttributeFormatter.isDueOverdue($0, now: now) } == true
         Self.styleChip(
             dueButton,
             symbol: "flag",
@@ -499,7 +480,8 @@ final class TaskAttributeChipsView: UIView {
             ("task.attr.nextMonday", "calendar", TaskAttributeFormatter.nextMondayDate(now: now, calendar: calendar)),
         ]
 
-        var items: [UIMenuElement] = days.map { key, symbol, day in
+        // Each day of a repeating task brings its own date.
+        var items: [UIMenuElement] = values.activeRecurrence == nil ? days.map { key, symbol, day in
             UIAction(
                 title: AppStrings.localized(key),
                 image: UIImage(systemName: symbol),
@@ -507,21 +489,21 @@ final class TaskAttributeChipsView: UIView {
             ) { [weak self] _ in
                 self?.updateValues { $0.dueAt = TaskAttributeFormatter.dueDate(on: day, keepingTimeOf: $0.dueAt) }
             }
-        }
-        items += [
+        } + [
             UIAction(
                 title: AppStrings.localized("task.attr.chooseDate"),
                 image: UIImage(systemName: "calendar.badge.plus")
             ) { [weak self] _ in
-                self?.presentDueDatePicker(isTimeOn: false)
+                self?.presentDueDatePicker(time: .optional(isOn: false))
             },
-            UIAction(
-                title: AppStrings.localized("task.attr.due.chooseTime"),
-                image: UIImage(systemName: "clock")
-            ) { [weak self] _ in
-                self?.presentDueDatePicker(isTimeOn: true)
-            },
-        ]
+        ] : []
+        items.append(UIAction(
+            title: AppStrings.localized("task.attr.due.chooseTime"),
+            image: UIImage(systemName: "clock")
+        ) { [weak self] _ in
+            guard let self else { return }
+            presentDueDatePicker(time: values.activeRecurrence == nil ? .optional(isOn: true) : .only)
+        })
 
         if values.dueAt != nil {
             items.append(UIMenu(options: .displayInline, children: [
@@ -537,12 +519,12 @@ final class TaskAttributeChipsView: UIView {
         return items
     }
 
-    private func presentDueDatePicker(isTimeOn: Bool) {
+    private func presentDueDatePicker(time: TaskDateAttributePickerViewController.Time) {
         guard let presenter else { return }
         let picker = TaskDateAttributePickerViewController(
             title: AppStrings.localized("task.attr.due"),
-            initialDate: values.dueAt,
-            time: .optional(isOn: isTimeOn)
+            initialDate: values.dueAt ?? (time == .only ? values.activeRecurrence.flatMap { TaskAttributeFormatter.currentDay(of: $0) } : nil),
+            time: time
         ) { [weak self] date in
             self?.updateValues { $0.dueAt = date }
         }
@@ -740,10 +722,14 @@ final class TaskAttributeChipsView: UIView {
 
     // MARK: - Quantity Goal
 
-    private func presentQuantityEditor() {
+    func presentQuantityEditor(edited: TaskQuantityGoalDraft? = nil) {
         guard let presenter, context.isQuantityIncomplete == false else { return }
+        let taskID = context.taskID
         let sheet = SheetNavigationController(rootViewController: TaskQuantityGoalViewController(
-            taskID: context.taskID, initial: values.quantityGoal, hasProgress: context.hasQuantityProgress
+            initial: values.quantityGoal, edited: edited, hasProgress: context.hasQuantityProgress,
+            unfinished: unfinishedForm ?? { goal in
+                goal.flatMap { goal in taskID.map { .quantityGoal(goal, taskID: $0) } }
+            }
         ) { [weak self] goal in
             self?.updateValues { $0.quantityGoal = goal }
         })

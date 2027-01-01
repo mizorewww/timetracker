@@ -6,16 +6,22 @@ struct AppPresentation: Identifiable {
         case taskEditor(
             draft: TaskEditorDraft,
             returnDestination: TimeTrackerStore.DesktopDestination,
-            startsTimer: Bool = false
+            startsTimer: Bool = false,
+            part: UnfinishedDrafts.NewTaskPart? = nil
         )
-        case quantityEntryEditor(progress: TaskQuantityProgressSnapshot, entry: TaskQuantityEntrySnapshot?)
-        case taskCategoryEditor(TaskCategoryEditorDraft)
-        case manualTime(ManualTimeDraft)
-        case segmentEditor(SegmentEditorDraft)
-        /// A form that was open when the app ended.
-        case unfinished(UnfinishedDrafts.Form)
+        /// `edited` is what was changed when the app ended with it open.
+        case quantityEntryEditor(
+            progress: TaskQuantityProgressSnapshot, entry: TaskQuantityEntrySnapshot?, edited: TaskQuantityEntryViewController.Draft? = nil
+        )
+        case quantityGoalEditor(TaskQuantityGoalDraft, taskID: UUID)
+        case taskCategoryEditor(TaskCategoryEditorDraft, edited: TaskCategoryEditorDraft? = nil)
+        case manualTime(ManualTimeDraft, edited: ManualTimeDraft? = nil)
+        case segmentEditor(SegmentEditorDraft, edited: SegmentEditorDraft? = nil)
+        case planEditor(
+            TimelineBlockEditorViewController.Draft, from: TimelineBlockEditorViewController.Draft, mode: TimelineBlockEditorViewController.Mode
+        )
         case startTaskPicker
-        case inboxCapture
+        case inboxCapture(text: String = "")
         case singleTaskPicker(SingleTaskPickerPresentation)
         /// Closes once the closure accepts the location or checklist target.
         case taskLocationPicker(TaskLocationPickerPresentation)
@@ -41,24 +47,14 @@ struct SingleTaskPickerPresentation {
 
 struct TaskLocationPickerPresentation {
     let title: String
-    let currentDestination: TaskMoveDestination?
-    let excludedTaskIDs: Set<UUID>
-    let onChecklist: ((UUID) -> Bool)?
+    var currentDestination: TaskMoveDestination?
+    var excludedTaskIDs: Set<UUID> = []
+    /// Was being typed when the app ended.
+    let newCategory: String?
+    /// What is kept while the name of a new category is typed.
+    let unfinished: (String) -> UnfinishedDrafts.Form
+    var onChecklist: ((UUID) -> Bool)?
     let onSelect: (TaskMoveDestination) -> Bool
-
-    init(
-        title: String,
-        currentDestination: TaskMoveDestination? = nil,
-        excludedTaskIDs: Set<UUID> = [],
-        onChecklist: ((UUID) -> Bool)? = nil,
-        onSelect: @escaping (TaskMoveDestination) -> Bool
-    ) {
-        self.title = title
-        self.currentDestination = currentDestination
-        self.excludedTaskIDs = excludedTaskIDs
-        self.onChecklist = onChecklist
-        self.onSelect = onSelect
-    }
 }
 
 @MainActor

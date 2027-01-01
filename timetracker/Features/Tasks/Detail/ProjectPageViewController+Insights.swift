@@ -6,7 +6,7 @@ import UIKit
 extension ProjectPageViewController {
     /// One-tap row to record quantity progress directly without expanding Time & Records.
     func directQuantityRecordSection(for task: TaskNode) -> ListSection? {
-        let actionTask = store.rowActionTarget(for: task).actionTask
+        let actionTask = actionTask(of: task)
         let target: (taskID: UUID, progress: TaskQuantityProgressSnapshot)? = {
             if case let .available(progress) = store.taskQuantityProgressReadState(for: task.id),
                progress.isRecordingAllowed
@@ -416,7 +416,7 @@ extension ProjectPageViewController {
             id: "history",
             header: AppStrings.localized("task.detail.recentSessions"),
             // The time of the only one is that of the row that opened these.
-            rows: records.map { recordRow($0, showsDuration: records.count > 1) }
+            rows: records.map { recordRow($0, showsDuration: records.count > 1) } + [.addTime(taskID: taskID, context: context)]
         )
     }
 

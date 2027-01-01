@@ -151,7 +151,7 @@ struct EarlierDailyTaskTests {
         let router = AppPresentationRouter(feedbackRouter: AppSceneFeedbackRouter())
         func offeredTask() -> UUID? {
             router.presentManualTime(using: fixture.store)
-            guard case let .manualTime(draft)? = router.sheet?.content else { return nil }
+            guard case let .manualTime(draft, _)? = router.sheet?.content else { return nil }
             router.sheet = nil
             return draft.taskID
         }

@@ -40,6 +40,7 @@ final class SegmentEditorViewController: LedgerEditorViewController {
     // MARK: - Form
 
     override func makeSections() -> [ListSection] {
+        updateToolbar()
         let allowsUnassigned = draft.source != .pomodoro && draft.baseline.pomodoroPhase == nil
         return [
             ListSection(id: "assignment", header: AppStrings.localized("segment.assignment"), rows: [
@@ -58,15 +59,37 @@ final class SegmentEditorViewController: LedgerEditorViewController {
     }
 
     /// At the bottom, away from the blocks of the timeline that open this: a second tap on one reaches it not.
-    override func viewDidLoad() {
-        super.viewDidLoad()
+    private func updateToolbar() {
         let delete = UIBarButtonItem(
             title: AppStrings.localized("timeline.deleteSegment"),
             primaryAction: UIAction { [weak self] _ in self?.confirmDeletion() }
         )
         delete.tintColor = .systemRed
         delete.accessibilityIdentifier = "segment.delete"
-        toolbarItems = [.flexibleSpace(), delete, .flexibleSpace()]
+        let open = openableTask.map { taskID in
+            UIBarButtonItem(title: AppStrings.localized("page.menu.openTask"), primaryAction: UIAction { [weak self] _ in
+                self?.openTask(taskID)
+            })
+        }
+        toolbarItems = [open ?? .flexibleSpace(), .flexibleSpace(), delete] + (open == nil ? [.flexibleSpace()] : [])
+    }
+
+    private var openPage: UUID? {
+        context.store.openTaskPaths[context.store.desktopDestination]?.last
+    }
+
+    /// Nil on the page of the task itself.
+    private var openableTask: UUID? {
+        draft.taskID.flatMap { $0 != openPage && context.store.isTaskDetailRouteValid($0) ? $0 : nil }
+    }
+
+    private func openTask(_ taskID: UUID) {
+        view.endEditing(true)
+        let store = context.store, page = openPage
+        let open: @MainActor () -> Void = { [weak self] in
+            self?.dismiss(animated: true) { store.openTaskDetail(taskID, in: store.desktopDestination, fromTask: page) }
+        }
+        if hasUnsavedChanges { confirmDiscard(action: open) } else { open() }
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -115,7 +138,32 @@ final class SegmentEditorViewController: LedgerEditorViewController {
 
     // MARK: - Commands
 
+    override func updateProperties() {
+        takeLatest()
+        super.updateProperties()
+    }
+
+    /// Goes on from what the record is now, when it changed elsewhere meanwhile, such as by a stop. The times are
+    /// those stored. A task or a note that both changed stays as it is, and saving says so.
+    private func takeLatest() {
+        _ = context.store.analyticsRevision
+        guard let latest = context.store.segmentEditorDraft(for: draft.segmentID), latest.baseline != draft.baseline else { return }
+        let old = initialDraft
+        func isMerged(_ field: KeyPath<SegmentEditorDraft, some Equatable>) -> Bool {
+            draft[keyPath: field] == old[keyPath: field] || latest[keyPath: field] == old[keyPath: field]
+                || draft[keyPath: field] == latest[keyPath: field]
+        }
+        guard isMerged(\.taskID), isMerged(\.note) else { return }
+        var merged = latest
+        if draft.taskID != old.taskID { merged.taskID = draft.taskID }
+        if draft.note != old.note { merged.note = draft.note }
+        if latest.baseline.startedAt == old.baseline.startedAt { merged.startedAt = draft.startedAt }
+        if latest.baseline.endedAt == old.baseline.endedAt { (merged.isActive, merged.endedAt) = (draft.isActive, draft.endedAt) }
+        (initialDraft, draft) = (latest, merged)
+    }
+
     override func save() {
+        takeLatest()
         let taskTitle = draft.taskID.map { context.store.taskDisplay(for: $0).title } ?? ""
         let name = String(format: AppStrings.localized("undo.record.editedFormat"), taskTitle)
         let saved = context.performRecordChange(

@@ -6,11 +6,8 @@ enum AppDeepLinkHandlingDisposition: Equatable {
     case rejected
 }
 
-extension TimeTrackerStore {
-    func handleDeepLink(
-        _ url: URL,
-        presentationRouter: AppPresentationRouter
-    ) -> AppDeepLinkHandlingDisposition {
+extension SceneContext {
+    func handleDeepLink(_ url: URL) -> AppDeepLinkHandlingDisposition {
         let router = AppDeepLinkRouter()
         guard let action = router.action(for: url) else { return .rejected }
 
@@ -25,48 +22,39 @@ extension TimeTrackerStore {
 
         switch action {
         case let .open(destination):
-            showDestination(destination)
+            store.showDestination(destination)
             return .handled
         case .openSettings:
             return presentationRouter.present(.settings(nil)) ? .handled : .deferred
         case .startTimerPicker:
             guard presentationRouter.present(.startTaskPicker) else { return .deferred }
-            showDestination(.today)
+            store.showDestination(.today)
             return .handled
         case let .startTimer(taskID):
-            let feedback = presentationRouter.feedbackRouter
-            guard feedback.perform({
-                try startTask(taskID: taskID)
-            }) == true else {
-                return .rejected
-            }
-            showDestination(.today)
+            start(taskID: taskID) { store.showDestination(.today) }
             return .handled
         case let .stopTimer(taskID):
-            let didStop = presentationRouter.feedbackRouter.perform {
-                if let taskID { try stopTimer(taskID: taskID) } else { try stopTimer() }
-            }
-            guard didStop == true else {
-                return .rejected
-            }
-            showDestination(.today)
+            let segments = taskID.map { [store.activeSegment(for: $0)].compactMap(\.self) } ?? store.activeSegments
+            guard segments.count == 1 else { return .rejected }
+            store.showDestination(.today)
+            stop(segments[0])
             return .handled
         case .newTask:
             guard presentationRouter.presentNewTask(
-                using: self,
+                using: store,
                 preservingDestination: .tasks
             ) else {
                 return .deferred
             }
-            showDestination(.tasks)
+            store.showDestination(.tasks)
             return .handled
         case .newInboxItem:
-            return presentationRouter.present(.inboxCapture) ? .handled : .deferred
+            return presentationRouter.present(.inboxCapture()) ? .handled : .deferred
         case let .openTask(taskID):
-            guard isTaskDetailRouteValid(taskID) else {
+            guard store.isTaskDetailRouteValid(taskID) else {
                 return .rejected
             }
-            openTaskDetail(taskID)
+            store.openTaskDetail(taskID)
             return .handled
         }
     }

@@ -42,6 +42,7 @@ final class HomeSupplementarySectionsBuilder {
         }
         if targetDay <= today {
             result.append(recordsSection(
+                on: targetDay,
                 snapshot: snapshot,
                 isExpanded: isRecordsExpanded,
                 presenter: presenter,
@@ -103,6 +104,7 @@ final class HomeSupplementarySectionsBuilder {
     }
 
     func recordsSection(
+        on day: Date,
         snapshot: TodaySnapshot,
         isExpanded: Bool,
         presenter: UIViewController,
@@ -137,6 +139,7 @@ final class HomeSupplementarySectionsBuilder {
                     symbol: "clock"
                 )]
             }
+            rows.append(.addTime(on: day, context: context))
         }
         return ListSection(
             id: "records",

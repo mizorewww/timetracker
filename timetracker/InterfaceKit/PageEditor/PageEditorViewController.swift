@@ -224,29 +224,6 @@ class PageEditorViewController: ListViewController {
 
     // MARK: - Shared Helpers
 
-    func presentFieldAlert(
-        title: String, message: String?, text: String, placeholder: String, clearTitle: String?,
-        onType: @escaping (String?) -> Void, onSave: @escaping (String?) -> Void
-    ) {
-        let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
-        alert.addTextField { field in
-            field.text = text
-            field.placeholder = placeholder
-            field.clearButtonMode = .whileEditing
-            field.autocapitalizationType = .sentences
-            field.addAction(UIAction { [weak field] _ in onType(field?.text) }, for: .editingChanged)
-        }
-        let onSave = { onType(nil); onSave($0) }
-        alert.addAction(UIAlertAction(title: AppStrings.cancel, style: .cancel) { _ in onType(nil) })
-        if let clearTitle {
-            alert.addAction(UIAlertAction(title: clearTitle, style: .destructive) { _ in onSave(nil) })
-        }
-        alert.addAction(UIAlertAction(title: AppStrings.save, style: .default) { _ in
-            onSave(alert.textFields?.first?.text)
-        })
-        present(alert, animated: true)
-    }
-
     // MARK: - Document Section
 
     func documentSection() -> ListSection {
@@ -595,13 +572,17 @@ class PageEditorViewController: ListViewController {
         if let line = lines.first(where: { $0.id == editingLine }) {
             textView(for: line.id)?.discardComposition(keeping: line.text)
         }
-        let (target, discarding) = context.pageHistory.resolve(
+        let (restored, discarding) = context.pageHistory.resolve(
             lines.takingBack(from: step.after, to: step.before),
             from: lines,
             isUndo: context.undoManager?.isUndoing == true
         )
+        // Blank lines at the end go, other than the one with the caret.
+        let focus = caret(in: restored) ?? caretBeforeRemovedLine(in: restored)
+        let kept = Set(restored.cleaningEmptyDrafts(keeping: nil).map(\.id))
         let error = edit(
-            target, focus: caret(in: target) ?? caretBeforeRemovedLine(in: target), discarding: discarding, name: step.name, restores: true
+            restored.filter { kept.contains($0.id) || $0.id == focus?.id },
+            focus: focus, discarding: discarding, name: step.name, restores: true
         )
         if let error { throw error }
     }
@@ -841,7 +822,8 @@ class PageEditorViewController: ListViewController {
         view.endEditing(true); settle()
         pickExistingTask { [weak self] taskID, title in
             guard let self else { return }
-            if let existing = lines.first(where: { $0.taskID == taskID }) {
+            let repeatingTaskID = context.store.repeatingTaskID
+            if let existing = lines.first(where: { $0.taskID.map(repeatingTaskID) == repeatingTaskID(taskID) }) {
                 scrollToRow(Self.rowPrefix + existing.id.uuidString, at: .centeredVertically, animated: true)
                 context.undoManager?.showToast(String(format: AppStrings.localized("page.notice.alreadyOnDayFormat"), title))
                 return

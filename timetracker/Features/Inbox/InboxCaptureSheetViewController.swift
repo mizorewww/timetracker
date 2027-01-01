@@ -2,26 +2,33 @@ import UIKit
 
 /// Focused single-field sheet opened by `timetracker://inbox/new`, `⇧⌘I`, or
 /// the Control Center widget.
-final class InboxCaptureSheetViewController: ListViewController {
+final class InboxCaptureSheetViewController: EditorViewController {
     private let context: SceneContext
-    private let onDismiss: () -> Void
+    private var text: String
     private var didFocusInitially = false
 
     private var store: TimeTrackerStore { context.store }
 
-    init(context: SceneContext, onDismiss: @escaping () -> Void) {
+    init(context: SceneContext, text: String) {
         self.context = context
-        self.onDismiss = onDismiss
+        self.text = text
         super.init()
         title = AppStrings.localized("inbox.quickCapture.title")
         navigationItem.largeTitleDisplayMode = .never
-        navigationItem.leftBarButtonItem = UIBarButtonItem(
-            systemItem: .cancel,
-            primaryAction: UIAction { _ in
-                UnfinishedDrafts.inboxCapture = ""
-                onDismiss()
-            }
-        )
+    }
+
+    override var hasUnsavedChanges: Bool {
+        UserText.singleLine(text).isEmpty == false
+    }
+
+    override var unfinishedForm: UnfinishedDrafts.Form? {
+        .inboxCapture(text)
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        // The field has its own button to add.
+        navigationItem.rightBarButtonItem = nil
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -42,7 +49,7 @@ final class InboxCaptureSheetViewController: ListViewController {
     }
 
     private var captureRow: ListRow {
-        ListRow(id: "capture", content: "capture", configuration: { [context, onDismiss] _ in
+        ListRow(id: "capture", content: "capture", configuration: { [weak self, context] _ in
             ViewConfiguration<InboxCaptureView>(
                 insets: .init(top: 0, leading: 16, bottom: 0, trailing: 16),
                 make: {
@@ -51,11 +58,14 @@ final class InboxCaptureSheetViewController: ListViewController {
                     return view
                 }
             ) { view in
-                view.draft = UnfinishedDrafts.inboxCapture
-                view.onType = { UnfinishedDrafts.inboxCapture = $0 }
+                view.draft = self?.text ?? ""
+                view.onType = {
+                    self?.text = $0
+                    self?.setNeedsUpdateProperties()
+                }
                 view.onSubmit = { title in
                     let added = context.addInboxItem(title: title)
-                    if added { onDismiss() }
+                    if added { self?.dismiss(animated: true) }
                     return added
                 }
             }

@@ -408,6 +408,8 @@ extension PageLineView: UIGestureRecognizerDelegate {
     func gestureRecognizer(_: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         // The text itself takes a touch only while it is edited, or on a link, and the buttons take theirs.
         guard let hit = touch.view, hit is UIControl == false else { return false }
+        // Below its circle a task has nothing.
+        if kind == .task, touch.location(in: contentRow).x < 0 { return false }
         return [textView, attributeChipsView, fieldChips].allSatisfy { hit.isDescendant(of: $0) == false }
     }
 }

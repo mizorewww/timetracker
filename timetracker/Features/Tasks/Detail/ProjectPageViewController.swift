@@ -13,6 +13,8 @@ final class ProjectPageViewController: PageEditorViewController {
     private static let hideCompletedDefaultsKey = "project.hideCompletedTaskIDs"
 
     let taskID: UUID
+    /// The day it was opened from.
+    private let openedDay: String?
     private let returnDestination: TimeTrackerStore.DesktopDestination
     let session: TaskEditorSession
     private let registrationID = UUID()
@@ -21,8 +23,6 @@ final class ProjectPageViewController: PageEditorViewController {
 
     private var showsChecklistSection = false
     private var isAddingNotes = false
-    /// Decided when the page opens, so that the first tick moves nothing that is below.
-    private var showsCompletedSection: Bool?
     var isTimeAndRecordsExpanded = false
     var isPastOccurrencesExpanded = false
 
@@ -98,8 +98,19 @@ final class ProjectPageViewController: PageEditorViewController {
         }
     }
 
-    init(context: SceneContext, task: TaskNode, returnDestination: TimeTrackerStore.DesktopDestination) {
+    /// The day that the page is about while it is still to come. Nothing can be done on it yet.
+    var dayToCome: String? {
+        openedDay.flatMap { store.obstacle(of: taskID, on: $0) == .futureDay ? $0 : nil }
+    }
+
+    /// What is ticked and timed here.
+    func actionTask(of task: TaskNode) -> TaskNode {
+        dayToCome == nil ? store.rowActionTarget(for: task).actionTask : task
+    }
+
+    init(context: SceneContext, task: TaskNode, day: String? = nil, returnDestination: TimeTrackerStore.DesktopDestination) {
         taskID = task.id
+        openedDay = day
         self.returnDestination = returnDestination
         session = TaskEditorSession(store: context.store, initialDraft: context.store.editorDraft(for: task))
         super.init(context: context, appearance: .insetGrouped)
@@ -131,7 +142,6 @@ final class ProjectPageViewController: PageEditorViewController {
         if settle() {
             finishedPlaces.settle()
             session.finishedPlaces.settle()
-            showsCompletedSection = nil
             adopt()
             reload()
         }
@@ -252,9 +262,7 @@ final class ProjectPageViewController: PageEditorViewController {
             documentSection(),
         ]
 
-        let showsCompleted = showsCompletedSection ?? (finishedCount > 0)
-        showsCompletedSection = showsCompleted
-        if showsCompleted, finishedCount > 0 { sections.append(completedSection()) }
+        if finishedCount > 0 { sections.append(completedSection()) }
 
         var lowerSections: [ListSection] = []
         if let quickQuantity = directQuantityRecordSection(for: task) {
@@ -286,8 +294,7 @@ final class ProjectPageViewController: PageEditorViewController {
     }
 
     private func headerSection(for task: TaskNode) -> ListSection {
-        let target = store.rowActionTarget(for: task)
-        let actionTask = target.actionTask
+        let actionTask = actionTask(of: task), dayToCome = dayToCome
         let draft = store.editorDraft(for: task)
         let visual = TaskVisualPresentation(iconName: draft.iconName, colorHex: draft.colorHex)
         let activeSegment = store.activeSegment(for: actionTask.id)
@@ -296,8 +303,10 @@ final class ProjectPageViewController: PageEditorViewController {
         let notesText = editingNotesText ?? (task.notes ?? "")
         let showsNotes = isAddingNotes || UserText.note(notesText) != nil
 
-        let attributes = attributeValues(of: task)
-        let details = occurrenceText(for: actionTask)
+        let attributes = store.attributeValues(of: task, on: dayToCome)
+        var attributeContext = TaskAttributeContext(draft: draft, store: store)
+        if dayToCome != nil { attributeContext.skip = nil }
+        let details = dayToCome.map(TaskRecurrenceOccurrence.dateText) ?? occurrenceText(for: actionTask)
         let plan = plannedText(for: task)
 
         // A day of a repeating task is in the place of that task.
@@ -308,13 +317,13 @@ final class ProjectPageViewController: PageEditorViewController {
             title: titleText,
             parentTitle: parent?.title,
             isCompleted: actionTask.isCompleted,
-            canComplete: store.isSkipped(actionTask) == false,
+            canComplete: dayToCome == nil && store.isSkipped(actionTask) == false,
             details: details,
             plan: plan,
             planActions: planEditActions(for: task),
             visual: visual,
             attributeValues: attributes,
-            attributeContext: TaskAttributeContext(draft: draft, store: store),
+            attributeContext: attributeContext,
             attributesWhenOpened: attributesWhenOpened(of: task.id, now: attributes),
             timerKind: timerKind,
             timerNote: timerKind == nil ? timerNote(for: task, actionTask: actionTask) : nil,
@@ -324,6 +333,11 @@ final class ProjectPageViewController: PageEditorViewController {
             presenter: self,
             onToggleCompletion: { [weak self] in
                 guard let self, let latest = store.task(for: taskID) else { return }
+                if dayToCome != nil, let title = TaskTrackingObstacle.futureDay.dayTitle {
+                    return context.feedbackRouter.present(
+                        title: title, message: AppStrings.localized(TaskTrackingObstacle.futureDay.rawValue)
+                    )
+                }
                 TaskActions.toggleCompleted([latest], in: context)
             },
             onTitleChange: { [weak self] text in
@@ -347,7 +361,7 @@ final class ProjectPageViewController: PageEditorViewController {
                 self?.openHeaderSymbolPicker()
             },
             onAttributesChange: { [weak self] nextValues in
-                self?.applyAttributes(nextValues, toTaskID: task.id) ?? false
+                self?.applyAttributes(nextValues, toTaskID: task.id, on: dayToCome) ?? false
             },
             onToggleSkip: { [context] in context.setSkipped($0) },
             addActions: addActions(to: task, showsNotes: showsNotes),
@@ -631,7 +645,8 @@ final class ProjectPageViewController: PageEditorViewController {
     }
 
     private func plans(of task: TaskNode) -> [PageLine] {
-        plannedLines[store.repeatingTaskID(for: task.id)] ?? []
+        let lines = plannedLines[store.repeatingTaskID(for: task.id)] ?? []
+        return task.id == taskID ? dayToCome.map { day in lines.filter { $0.dayKey == day } } ?? lines : lines
     }
 
     private func planEditActions(for task: TaskNode) -> [RowAction] {
@@ -778,12 +793,13 @@ final class ProjectPageViewController: PageEditorViewController {
             self?.beginLastTask()
         }
         var actions = (showsNotes ? [] : [notes]) + [subtask, checklist]
-        let target = store.rowActionTarget(for: task).actionTask
+        let target = actionTask(of: task)
+        let day = dayToCome.flatMap { TaskRecurrenceDayKey.date(from: $0, timeZone: .autoupdatingCurrent) } ?? Date()
         if target.isCompleted == false {
             actions.append(RowAction(
                 title: AppStrings.localized("timeline.editor.scheduleInboxTitle"), symbol: "calendar.badge.clock"
             ) { [weak self] in
-                self?.performAfterSettling(on: target.id) { $0.planActions.planTask($1.id) }
+                self?.performAfterSettling(on: target.id) { $0.planActions.planTask($1.id, on: day) }
             })
         }
         return actions
@@ -814,7 +830,6 @@ final class ProjectPageViewController: PageEditorViewController {
         settle()
         isHidingCompleted.toggle()
         finishedPlaces.settle()
-        showsCompletedSection = nil
         adopt()
         reload()
     }
@@ -877,24 +892,12 @@ final class ProjectPageViewController: PageEditorViewController {
         return attributesWhenOpened[taskID] ?? now
     }
 
-    /// The page of a day shows the rule of the task that repeats.
-    /// The dates and the rule of a repeating task stand on the page of each of its days, and are changed there.
-    private func attributeValues(of task: TaskNode) -> TaskAttributeValues {
-        var values = TaskAttributeValues(draft: store.editorDraft(for: task))
-        if let repeatingTask = store.task(for: store.repeatingTaskID(for: task.id)) {
-            values.startDayKey = values.startDayKey ?? repeatingTask.startDayKey
-            values.recurrence = store.editorDraft(for: repeatingTask).recurrence
-        }
-        values.dueAt = store.dueDate(of: task)
-        values.remindAt = store.reminderDate(of: task)
-        return values
-    }
-
     /// Why the task cannot be started today.
     private func timerNote(for task: TaskNode, actionTask: TaskNode) -> String? {
         guard task.isArchivedForLifecycle == false, actionTask.isCompleted == false, store.isTaskRecurrenceTemplate(task) else { return nil }
         // That the day was skipped stands above already.
         let reason = store.isSkipped(actionTask) ? nil : AppStrings.localized(TaskTrackingObstacle.futureDay.rawValue)
+        if dayToCome != nil { return reason }
         let draft = store.editorDraft(for: task)
         let next = draft.recurrence.flatMap {
             TaskAttributeFormatter.nextOccurrenceLine(
@@ -904,41 +907,17 @@ final class ProjectPageViewController: PageEditorViewController {
         return [reason, next].compactMap(\.self).joined(separator: "\n")
     }
 
-    private func applyAttributes(_ nextValues: TaskAttributeValues, toTaskID shownTaskID: UUID) -> Bool {
-        guard var task = store.task(for: shownTaskID) else { return false }
-        let shown = attributeValues(of: task)
-        guard shown != nextValues else { return true }
-        let change = Self.attributeChange(from: shown, to: nextValues)
-        let isOfDay = shown.estimatedMinutes != nextValues.estimatedMinutes || shown.quantityGoal != nextValues.quantityGoal
-            || (shown.dueAt != nextValues.dueAt && task.dueAt != nil) || (shown.remindAt != nextValues.remindAt && task.remindAt != nil)
-        if isOfDay == false, let repeatingTask = store.task(for: store.repeatingTaskID(for: shownTaskID)) { task = repeatingTask }
-        var values = TaskAttributeValues(draft: store.editorDraft(for: task))
-        func take(_ field: WritableKeyPath<TaskAttributeValues, some Equatable>) {
-            if shown[keyPath: field] != nextValues[keyPath: field] { values[keyPath: field] = nextValues[keyPath: field] }
-        }
-        take(\.startDayKey); take(\.dueAt); take(\.remindAt); take(\.recurrence); take(\.estimatedMinutes); take(\.quantityGoal)
-        if shown.activeRecurrence != nil, nextValues.activeRecurrence == nil {
-            // It goes on with the dates of the day it was on.
-            (values.dueAt, values.remindAt) = (shown.dueAt, shown.remindAt)
-        }
-        let message = String(format: AppStrings.localized("project.undo.taskFormat"), task.title, change.message)
-        let actionName = String(format: AppStrings.localized("undo.task.attributeFormat"), task.title, change.name)
-        guard TaskAttributeChipsView.save(
-            values: values,
-            forTaskID: task.id,
-            in: context,
-            name: actionName,
-            toastMessage: message
-        ) else { return false }
+    private func applyAttributes(_ nextValues: TaskAttributeValues, toTaskID shownTaskID: UUID, on dayToCome: String? = nil) -> Bool {
+        guard let taskID = context.applyAttributes(nextValues, toTaskID: shownTaskID, on: dayToCome) else { return false }
         if store.isTaskDetailRouteValid(shownTaskID) == false {
             // Without a rule the day goes on as the task itself.
-            store.openTaskDetail(task.id, in: returnDestination, fromTask: store.openTaskPaths[returnDestination]?.last)
+            store.openTaskDetail(taskID, in: returnDestination, fromTask: store.openTaskPaths[returnDestination]?.last)
         }
         return true
     }
 
     func skipAction(for task: TaskNode) -> RowAction? {
-        store.occurrenceSkip(for: task).map(context.skipAction)
+        task.id == taskID && dayToCome != nil ? nil : store.occurrenceSkip(for: task).map(context.skipAction)
     }
 
     static func completedTimestampText(_ date: Date) -> String {
@@ -946,37 +925,5 @@ final class ProjectPageViewController: PageEditorViewController {
         let dayText = TaskAttributeFormatter.shortDayLabel(for: date, now: now)
         let timeText = TimeDisplayFormatter.hourMinute(date)
         return String(format: AppStrings.localized("project.completedAtFormat"), dayText, timeText)
-    }
-
-    /// The name of the changed attribute, and what it says now. A date says by itself
-    /// which one it is; the other values need the name.
-    private static func attributeChange(
-        from previous: TaskAttributeValues,
-        to next: TaskAttributeValues
-    ) -> (name: String, message: String) {
-        func change(_ nameKey: String, _ value: String?, isDate: Bool = false) -> (name: String, message: String) {
-            let name = AppStrings.localized(nameKey)
-            if isDate, let value { return (name, value) }
-            return (name, String(
-                format: AppStrings.localized("project.undo.attributeFormat"),
-                name, value ?? AppStrings.localized("project.undo.clearedAttribute")
-            ))
-        }
-        if previous.startDayKey != next.startDayKey {
-            return change("task.attr.start", TaskAttributeFormatter.startDayText(dayKey: next.startDayKey), isDate: true)
-        }
-        if previous.dueAt != next.dueAt {
-            return change("task.attr.due", next.dueAt.map { TaskAttributeFormatter.dueText(date: $0) }, isDate: true)
-        }
-        if previous.remindAt != next.remindAt {
-            return change("task.attr.remind", next.remindAt.map { TaskAttributeFormatter.reminderText(date: $0) }, isDate: true)
-        }
-        if previous.recurrence != next.recurrence {
-            return change("task.attr.repeat", TaskAttributeFormatter.recurrenceText(draft: next.recurrence))
-        }
-        if previous.estimatedMinutes != next.estimatedMinutes {
-            return change("task.attr.estimate", TaskAttributeFormatter.estimateText(minutes: next.estimatedMinutes))
-        }
-        return change("task.attr.quantity", next.quantityGoal.map { TaskAttributeFormatter.quantityText(goal: $0) })
     }
 }

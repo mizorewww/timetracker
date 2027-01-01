@@ -37,7 +37,8 @@ final class TimerBarView: UIView, UITextFieldDelegate {
     private let contentStack = UIStackView()
 
     private var currentMode: TimerBarMode = .hidden
-    private var isEditingNote = false
+    /// The record whose note is in `noteField`, and what it was. However late a text arrives, it is for that one.
+    private var noted: (recordID: UUID, note: String)?
     private var isInlineLayout = false
     private var isSingleLineLayout = false
     private var scheduledRefresh: Task<Void, Never>?
@@ -106,8 +107,8 @@ final class TimerBarView: UIView, UITextFieldDelegate {
     }
 
     @objc private func handleDidBecomeActive() {
-        if isEditingNote == false, let stopped = store.recentlyStoppedTimer, stopped.stoppedAt.timeIntervalSinceNow < -5 * 60 {
-            store.finishRecentlyStoppedTimer(saveDraft: true)
+        if noted == nil, let stopped = store.recentlyStoppedTimer, stopped.stoppedAt.timeIntervalSinceNow < -5 * 60 {
+            store.recentlyStoppedTimer = nil
         }
         refresh()
     }
@@ -117,14 +118,6 @@ final class TimerBarView: UIView, UITextFieldDelegate {
     @discardableResult
     func refresh(now: Date = Date()) -> Bool {
         let mode = TimerBarMode.resolve(store: store)
-        if case .recentlyStopped = mode {
-            // Keep editing state intact while still in the same post-stop prompt.
-        } else if isEditingNote {
-            isEditingNote = false
-            noteField.resignFirstResponder()
-            onDidEndInlineEditing?()
-        }
-
         currentMode = mode
         applyCurrentMode(now: now)
         scheduleNextRefresh(for: mode)
@@ -216,8 +209,8 @@ final class TimerBarView: UIView, UITextFieldDelegate {
         noteStack.axis = .vertical
         noteStack.isHidden = true
         noteField.addAction(UIAction { [weak self] _ in
-            guard let self else { return }
-            store.recentlyStoppedDraftNote = noteField.text ?? ""
+            guard let self, let noted else { return }
+            UnfinishedDrafts.stoppedNote = .init(id: noted.recordID, text: noteField.text ?? "")
         }, for: .editingChanged)
 
         var primaryConfig = UIButton.Configuration.plain()
@@ -337,6 +330,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             showDetail([AppStrings.localized(singleLine ? "timerBar.stoppedShort" : "timerBar.stoppedNotePlaceholder")])
             detailRow.hide(when: false)
 
+            let isEditingNote = noted?.recordID == stopped.segmentID
             bodyControl.hide(when: isEditingNote)
             noteStack.hide(when: isEditingNote == false)
             noteTitleLabel.text = stopped.title
@@ -437,8 +431,8 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             guard let segment = store.activeSegments.first(where: { $0.id == running.segmentID }) else { return }
             context.toggleTimer(for: segment.taskID)
         case let .recentlyStopped(stopped):
-            if isEditingNote {
-                finishInlineEditing(save: true)
+            if noted != nil {
+                finishNote()
             } else {
                 context.toggleTimer(for: stopped.taskID)
             }
@@ -450,44 +444,43 @@ final class TimerBarView: UIView, UITextFieldDelegate {
     // MARK: - Inline Note Editing
 
     private func beginInlineEditing() {
-        guard isEditingNote == false, case let .recentlyStopped(stopped) = currentMode else { return }
-        isEditingNote = true
-        noteField.text = store.recentlyStoppedDraftNote ?? stopped.note
+        guard noted == nil, case let .recentlyStopped(stopped) = currentMode else { return }
+        noted = (stopped.segmentID, stopped.note ?? "")
+        noteField.text = stopped.note
         onWillBeginInlineEditing?()
         applyCurrentMode()
         noteField.becomeFirstResponder()
     }
 
-    private func finishInlineEditing(save: Bool) {
-        let wasEditing = isEditingNote
-        let stopped = store.stoppedTimerRecord
-        isEditingNote = false
-        if wasEditing {
-            noteField.resignFirstResponder()
-            if save {
-                store.recentlyStoppedDraftNote = noteField.text ?? ""
-            }
-            onDidEndInlineEditing?()
-        }
-        let draft = store.recentlyStoppedDraftNote
-        store.finishRecentlyStoppedTimer(saveDraft: false)
-        if save, let stopped, let draft, UserText.note(draft) != stopped.note {
-            let name = String(format: AppStrings.localized("undo.record.noteFormat"), stopped.title)
-            context.performRecordChange(name: name) {
-                try $0.setSegmentNote(stopped.segmentID, note: draft)
-            }
-        }
+    private func finishNote() {
+        noteField.resignFirstResponder()
+        keepNote()
+    }
+
+    /// An input method has handed over what it was composing by now.
+    private func keepNote() {
+        guard let noted else { return }
+        self.noted = nil
+        let note = noteField.text ?? ""
+        if UnfinishedDrafts.stoppedNote?.id == noted.recordID { UnfinishedDrafts.stoppedNote = nil }
+        if store.recentlyStoppedTimer?.segmentID == noted.recordID { store.recentlyStoppedTimer = nil }
+        onDidEndInlineEditing?()
+        if note != noted.note { context.saveNote(.init(id: noted.recordID, text: note)) }
         refresh()
     }
 
+    /// UIKit gives the focus back when an alert closes, also once the note is finished.
+    func textFieldShouldBeginEditing(_: UITextField) -> Bool {
+        noted != nil
+    }
+
     func textFieldShouldReturn(_: UITextField) -> Bool {
-        finishInlineEditing(save: true)
+        finishNote()
         return false
     }
 
     func textFieldDidEndEditing(_: UITextField) {
-        guard isEditingNote else { return }
-        finishInlineEditing(save: true)
+        keepNote()
     }
 
     // MARK: - Timed Refresh
@@ -496,14 +489,18 @@ final class TimerBarView: UIView, UITextFieldDelegate {
         scheduledRefresh?.cancel()
         scheduledRefresh = nil
 
-        let isStoppedTimerGone = if case .recentlyStopped = mode { false } else { store.recentlyStoppedTimer != nil }
+        let stoppedID: UUID? = if case let .recentlyStopped(stopped) = mode { stopped.segmentID } else { nil }
+        let isStoppedTimerGone = [store.recentlyStoppedTimer?.segmentID, noted?.recordID].contains { $0 != nil && $0 != stoppedID }
         let showsAge = if case let .idle(previous, phase) = mode { phase != nil || previous.note == nil } else { false }
         guard isStoppedTimerGone || showsAge else { return }
         scheduledRefresh = Task { @MainActor [weak self] in
             // The prompt of a deleted record ends at once, but outside `updateProperties()`.
             if isStoppedTimerGone == false { try? await Task.sleep(for: .seconds(60)) }
             guard let self, Task.isCancelled == false else { return }
-            if isStoppedTimerGone { store.finishRecentlyStoppedTimer(saveDraft: true) }
+            if isStoppedTimerGone {
+                finishNote()
+                if store.stoppedTimerRecord == nil { store.recentlyStoppedTimer = nil }
+            }
             refresh()
         }
     }

@@ -5,7 +5,7 @@ import UIKit
 final class NumberStepperField: UIStackView {
     var onChange: ((Int) -> Void)?
     private let field = FormTextField()
-    private let stepper = UIStepper()
+    private let stepper = RowStepper()
 
     static func minutes(title: String) -> NumberStepperField {
         NumberStepperField(
@@ -66,5 +66,33 @@ final class NumberStepperField: UIStackView {
     func show(_ value: Int) {
         field.setTextIfNeeded(value == 0 ? "" : "\(value)")
         stepper.value = max(stepper.minimumValue, Double(value))
+    }
+}
+
+/// Takes the touches beside it as well, which its row hands over. UIKit counts those for neither side.
+final class RowStepper: UIStepper {
+    private var step: Double?
+
+    override func beginTracking(_ touch: UITouch, with event: UIEvent?) -> Bool {
+        let point = touch.location(in: self)
+        guard bounds.contains(point) == false else { return super.beginTracking(touch, with: event) }
+        step = point.x < bounds.midX ? -stepValue : stepValue
+        return true
+    }
+
+    override func continueTracking(_ touch: UITouch, with event: UIEvent?) -> Bool {
+        step != nil || super.continueTracking(touch, with: event)
+    }
+
+    override func endTracking(_ touch: UITouch?, with event: UIEvent?) {
+        guard let step else { return super.endTracking(touch, with: event) }
+        self.step = nil
+        value += step
+        sendActions(for: .valueChanged)
+    }
+
+    override func cancelTracking(with event: UIEvent?) {
+        step = nil
+        super.cancelTracking(with: event)
     }
 }

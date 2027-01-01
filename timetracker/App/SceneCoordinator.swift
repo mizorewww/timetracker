@@ -43,14 +43,13 @@ final class SceneCoordinator {
     @objc private func saveBeforeTermination() {
         // Every field saves when it ends, in a sheet as well.
         rootViewController.viewIfLoaded?.window?.endEditing(true)
-        context.store.finishRecentlyStoppedTimer(saveDraft: true)
         handleDidEnterBackground()
         context.presentationRouter.saveOpenTaskDetail()
     }
 
     @objc private func handleDidEnterBackground() {
         // A note that is being typed goes on after the app comes back.
-        if context.store.recentlyStoppedDraftNote == nil { context.store.finishRecentlyStoppedTimer(saveDraft: false) }
+        if UnfinishedDrafts.stoppedNote == nil { context.store.recentlyStoppedTimer = nil }
         context.timerHistory.changedAt = Date()
     }
 
@@ -104,7 +103,7 @@ final class SceneCoordinator {
         guard AppCloudSync.allowsUserWrites, context.store.taskRepository != nil,
               let url = pendingDeepLink.take()
         else { return }
-        if context.store.handleDeepLink(url, presentationRouter: context.presentationRouter) == .deferred {
+        if context.handleDeepLink(url) == .deferred {
             pendingDeepLink.restore(url)
         }
     }

@@ -43,9 +43,10 @@ nonisolated struct TaskQuantityEntrySnapshot: Identifiable, Codable, Hashable, S
 }
 
 nonisolated extension TaskRecurrenceOccurrence {
-    var dateText: String {
-        TaskRecurrenceDayKey.date(from: occurrenceDayKey, timeZone: .autoupdatingCurrent).map { TaskAttributeFormatter.dateText(for: $0) }
-            ?? occurrenceDayKey
+    var dateText: String { Self.dateText(occurrenceDayKey) }
+
+    static func dateText(_ dayKey: String) -> String {
+        TaskRecurrenceDayKey.date(from: dayKey, timeZone: .autoupdatingCurrent).map { TaskAttributeFormatter.dateText(for: $0) } ?? dayKey
     }
 }
 

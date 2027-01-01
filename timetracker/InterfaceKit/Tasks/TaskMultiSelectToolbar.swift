@@ -118,7 +118,7 @@ final class TaskMultiSelectToolbar {
     private func moveSelected() {
         let tasks = selectedTasks()
         guard tasks.isEmpty == false else { return }
-        TaskActions.presentMove(for: tasks, in: context, presenter: presenter) { [weak self] in
+        TaskActions.presentMove(for: tasks, in: context) { [weak self] in
             self?.onExit()
         }
     }

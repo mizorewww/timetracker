@@ -152,8 +152,9 @@ final class DayPageViewController: PageEditorViewController {
             title: task.title,
             isCompleted: isToCome ? nil : false,
             colorHex: task.colorHex ?? ChecklistVisualSanitizer.defaultColor,
-            detail: (
-                [store.parentPath(for: task)] + TaskAttributeFormatter.goalTexts(of: task, actionTask: actionTask, in: store) + [due?.text]
+            detail: TaskAttributeFormatter.details(
+                of: task, actionTask: actionTask, due: due?.text, lastNote: store.lastStopped(forTaskID: (actionTask ?? task).id)?.note,
+                parentPath: store.parentPath(for: task), in: store
             ).compactMap { $0?.nilIfEmpty }.joined(separator: " · "),
             isLate: due?.isLate == true,
             timerKind: actionTask.flatMap { store.timerButtonKind(for: $0) },
@@ -179,7 +180,7 @@ final class DayPageViewController: PageEditorViewController {
                     view.onInsert = insert.handler
                 }
             },
-            onSelect: { [store] in store.openTaskDetail(task.id, in: .today) }
+            onSelect: { [store, dayKey] in store.openTaskDetail(task.id, in: .today, on: dayKey) }
         )
         row.trailingSwipe = [insert, skip].compactMap(\.self)
         row.menu = menu
@@ -379,18 +380,19 @@ final class DayPageViewController: PageEditorViewController {
 
     // MARK: - Alerts & Undoable Field Edits
 
-    private func presentStepAlert(for lineID: UUID) {
+    /// `typed` is what was typed when the app ended.
+    func presentStepAlert(for lineID: UUID, typed: String? = nil) {
         settle()
         let row = store.visiblePageLines(forDayKey: dayKey).first { $0.id == lineID }
         let current = row?.text ?? ""
         let fallback = row?.taskID.flatMap(store.task(for:))?.title ?? ""
-        presentFieldAlert(
+        askText(
             title: stepTitle,
             message: fallback.nilIfEmpty,
-            text: UnfinishedDrafts.step.flatMap { $0.id == lineID ? $0.text : nil } ?? current,
+            text: typed ?? current,
             placeholder: AppStrings.localized("page.stepEditor.placeholder"),
             clearTitle: current.isEmpty ? nil : AppStrings.localized("page.stepEditor.clear"),
-            onType: { UnfinishedDrafts.step = $0.map { .init(id: lineID, text: $0) } }
+            unfinished: { $0.map { .step($0, lineID: lineID) } }
         ) { [weak self] raw in
             let cleaned = UserText.singleLine(raw ?? "")
             let name = String(format: AppStrings.localized("undo.editor.editStepFormat"), fallback)

@@ -14,8 +14,11 @@ final class NewTaskSheetViewController: UIViewController, RoutedSheet, UIAdaptiv
     /// Was open when the app ended.
     private let isUnfinished: Bool
     private var draft: TaskEditorDraft {
-        didSet { UnfinishedDrafts.newTask = hasUnsavedChanges ? draft : nil }
+        didSet { if isBeingDismissed == false { UnfinishedDrafts.form = unfinishedForm() } }
     }
+
+    /// What was open on top when the app ended, until that is open again.
+    private var part: UnfinishedDrafts.NewTaskPart?
 
     private let scrollView = UIScrollView()
     private let cardStack = UIStackView()
@@ -45,18 +48,24 @@ final class NewTaskSheetViewController: UIViewController, RoutedSheet, UIAdaptiv
         draft.hasChanges(from: initialDraft)
     }
 
+    private func unfinishedForm(part: UnfinishedDrafts.NewTaskPart? = nil) -> UnfinishedDrafts.Form? {
+        hasUnsavedChanges || part != nil ? .newTask(draft, startsTimer: startsTimer, part: part) : nil
+    }
+
     init(
         context: SceneContext,
         draft: TaskEditorDraft,
         returnDestination: TimeTrackerStore.DesktopDestination,
-        startsTimer: Bool
+        startsTimer: Bool,
+        part: UnfinishedDrafts.NewTaskPart?
     ) {
         self.context = context
         self.returnDestination = returnDestination
         self.startsTimer = startsTimer
         initialDraft = TaskEditorDraft(parentID: draft.parentID, categoryID: draft.categoryID)
         self.draft = draft
-        isUnfinished = draft.hasChanges(from: initialDraft)
+        self.part = part
+        isUnfinished = part != nil || draft.hasChanges(from: initialDraft)
         super.init(nibName: nil, bundle: nil)
 
         modalPresentationStyle = .formSheet
@@ -91,6 +100,16 @@ final class NewTaskSheetViewController: UIViewController, RoutedSheet, UIAdaptiv
         if isUnfinished == false { titleField.becomeFirstResponder() }
     }
 
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        defer { part = nil }
+        switch part {
+        case let .quantity(goal): chipsView.presentQuantityEditor(edited: goal)
+        case let .category(name): openLocationPicker(newCategory: name)
+        case nil: break
+        }
+    }
+
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         updateCardHeight()
@@ -99,7 +118,7 @@ final class NewTaskSheetViewController: UIViewController, RoutedSheet, UIAdaptiv
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         guard isBeingDismissed else { return }
-        UnfinishedDrafts.newTask = nil
+        UnfinishedDrafts.form = nil
         onDismissed?()
     }
 
@@ -197,6 +216,7 @@ final class NewTaskSheetViewController: UIViewController, RoutedSheet, UIAdaptiv
         titleRow.pin(to: titleContainer, insets: NSDirectionalEdgeInsets(top: 18, leading: 16, bottom: 4, trailing: 16))
 
         chipsView.presenter = self
+        chipsView.unfinishedForm = { [weak self] goal in self?.unfinishedForm(part: goal.map { .quantity($0) }) }
         // Far enough from Done below that a low tap on a chip does not create the task.
         chipsView.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 16, bottom: 24, trailing: 16)
         chipsView.onChange = { [weak self] values in
@@ -374,7 +394,7 @@ final class NewTaskSheetViewController: UIViewController, RoutedSheet, UIAdaptiv
 
     // MARK: - Pickers
 
-    private func openLocationPicker() {
+    private func openLocationPicker(newCategory: String? = nil) {
         view.endEditing(true)
         let currentDestination: TaskMoveDestination = if let parentID = draft.parentID {
             .parent(parentID)
@@ -395,6 +415,8 @@ final class NewTaskSheetViewController: UIViewController, RoutedSheet, UIAdaptiv
             onDismiss: { [weak self] in
                 self?.presentedViewController?.dismiss(animated: true)
             },
+            newCategory: newCategory,
+            unfinished: { [weak self] name in self?.unfinishedForm(part: name.map { .category($0) }) },
             onSelectCategory: { choose(nil, $0) },
             onSelect: { choose($0, nil) }
         )
@@ -444,7 +466,6 @@ final class NewTaskSheetViewController: UIViewController, RoutedSheet, UIAdaptiv
                 from: initialDraft,
                 returnDestination: returnDestination
             ).taskID
-            UnfinishedDrafts.newTask = nil
             context.recordTaskCreation(taskID: taskID, showsToast: true)
             dismiss(animated: true)
             if startsTimer,

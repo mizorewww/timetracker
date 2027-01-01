@@ -180,6 +180,14 @@ nonisolated enum TaskAttributeFormatter {
         return !(components.hour == 23 && components.minute == 59)
     }
 
+    /// At its end, which is no time yet.
+    static func currentDay(of recurrence: TaskRecurrenceDraft) -> Date? {
+        guard let schedule = TaskRecurrenceSchedule(draft: recurrence) else { return nil }
+        let today = TaskRecurrenceDayKey.value(for: Date(), timeZone: schedule.timeZone)
+        return (schedule.latestOccurrence(onOrBefore: today) ?? schedule.occurrenceDayKeys(startingFrom: today).first { _ in true })
+            .flatMap { TaskRecurrenceDayKey.date(from: $0, timeZone: schedule.timeZone) }.map { dateOnlyDueDate(for: $0) }
+    }
+
     static func isDueOverdue(
         _ dueAt: Date,
         now: Date = Date(),
@@ -382,13 +390,19 @@ nonisolated enum TaskAttributeFormatter {
         return TaskRecurrenceDayKey.date(from: dayKey, timeZone: .autoupdatingCurrent).map { shortDayLabel(for: $0, namesWeekdays: false) }
     }
 
-    /// How often the task repeats, whether the day it acts on was skipped, and how much of its goal is done then.
+    /// What a row says below its task, on one line that is cut at the end: first when it is due.
     @MainActor
-    static func goalTexts(of task: TaskNode, actionTask: TaskNode?, in store: TimeTrackerStore) -> [String?] {
+    static func details(
+        of task: TaskNode, actionTask: TaskNode?, due: String?, lastNote: String? = nil, parentPath: String?, in store: TimeTrackerStore
+    ) -> [String?] {
         let recurrence = store.recurrenceSummary(forTemplateTaskID: store.repeatingTaskID(for: task.id))
+        let running = otherDayRunningText(of: actionTask, in: store)
         return [
-            otherDayRunningText(of: actionTask, in: store),
-            recurrence?.isEnabled == true ? recurrence?.summaryText : nil,
+            due,
+            running,
+            lastNote.map { String(format: AppStrings.localized("page.meta.lastNoteFormat"), $0) },
+            parentPath,
+            running == nil && lastNote == nil && recurrence?.isEnabled == true ? recurrence?.summaryText : nil,
             actionTask.flatMap(store.occurrenceSkip).flatMap { $0.isSkipped ? skippedText(dayKey: $0.dayKey) : nil },
             quantityText(of: [actionTask, task], in: store),
         ]

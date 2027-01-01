@@ -16,6 +16,9 @@ final class TaskPickerViewController: SearchableListViewController {
     private let onDismiss: () -> Void
     private let onCreateTask: (() -> Void)?
     private let onEditRunningSegment: ((UUID) -> Void)?
+    /// Was being typed when the app ended, until it is asked for again.
+    private var newCategory: String?
+    let unfinished: (String?) -> UnfinishedDrafts.Form?
     let onSelectCategory: (UUID?) -> Void
     private let onChecklist: ((UUID) -> Void)?
     private var expandedTaskIDs: Set<UUID> = []
@@ -54,6 +57,7 @@ final class TaskPickerViewController: SearchableListViewController {
     ///   - onDismiss: closes the sheet, on Cancel and after a timer started.
     ///   - onEditRunningSegment: replaces the picker with the segment editor when
     ///     tapping a running row in timer mode.
+    ///   - unfinished: what is kept while the name of a new category is typed.
     ///   - onSelectCategory: receives the tapped category in location mode; nil
     ///     for no category.
     ///   - onChecklist: lets the user choose to add to the checklist of the tapped task instead.
@@ -68,6 +72,8 @@ final class TaskPickerViewController: SearchableListViewController {
         noneTitle: String = "",
         isNoneSelected: Bool? = nil,
         onSelectNone: (() -> Void)? = nil,
+        newCategory: String? = nil,
+        unfinished: @escaping (String?) -> UnfinishedDrafts.Form? = { _ in nil },
         onSelectCategory: @escaping (UUID?) -> Void = { _ in },
         onChecklist: ((UUID) -> Void)? = nil,
         onSelect: @escaping (UUID) -> Void = { _ in }
@@ -78,6 +84,8 @@ final class TaskPickerViewController: SearchableListViewController {
         self.onCreateTask = onCreateTask
         self.onEditRunningSegment = onEditRunningSegment
         customTitle = title
+        self.newCategory = newCategory
+        self.unfinished = unfinished
         self.onSelectCategory = onSelectCategory
         self.onChecklist = onChecklist
         self.noneTitle = noneTitle
@@ -101,6 +109,12 @@ final class TaskPickerViewController: SearchableListViewController {
             prompt: AppStrings.localized(mode().isLocation ? "taskLocation.searchPrompt" : "tasks.searchPrompt"),
             isAtBottom: mode() == .timer && traitCollection.userInterfaceIdiom == .phone
         )
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        if let name = newCategory { askForNewCategory(named: name) }
+        newCategory = nil
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -323,7 +337,7 @@ final class TaskPickerViewController: SearchableListViewController {
         }
         // A timer list has the running ones and the previous one in rows of their own.
         let excluded = mode == .timer
-            ? Set(openedWith.timers.map(\.taskID) + [openedWith.previous?.taskID].compactMap(\.self))
+            ? Set((openedWith.timers.map(\.taskID) + [openedWith.previous?.taskID].compactMap(\.self)).map(store.latestTaskID))
             : mode.taskIDsOnPage(in: store)
         let ids = store.rankedSuggestedTasks(
             excluding: excluded,

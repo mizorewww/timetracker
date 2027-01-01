@@ -29,7 +29,7 @@ struct ActiveTimerProvider: TimelineProvider {
         }
         // The system has the new picture of the one that was tapped, but shows it only as it goes on to
         // a later entry, also where that looks the same.
-        let redraws = stride(from: 0, to: WidgetFrame.hold, by: 2).map { now.addingTimeInterval($0) }
+        let redraws = stride(from: 0, to: TimerSlot.hold, by: 2).map { now.addingTimeInterval($0) }
         let entries = Set(redraws + snapshot.changeDates.filter { $0 > now }).sorted().map {
             ActiveTimerEntry(date: $0, snapshot: snapshot)
         }

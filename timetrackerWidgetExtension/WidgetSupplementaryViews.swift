@@ -128,7 +128,7 @@ private struct WidgetTimers: View {
     var body: some View {
         let frame = snapshot.frame(at: date)
         let rows = (frame?.rows ?? []).map {
-            $0.flatMap { $0.isUndone || ($0.stoppedAt ?? .distantFuture) <= date.addingTimeInterval(-WidgetFrame.hold) ? nil : $0 }
+            $0.flatMap { $0.isUndone || ($0.stoppedAt ?? .distantFuture) <= date.addingTimeInterval(-TimerSlot.hold) ? nil : $0 }
         }
         let hiddenCount = snapshot.activeTimers.count - rows.indices.count { frame?.stops($0) != nil }
         VStack(alignment: .leading, spacing: 0) {

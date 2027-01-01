@@ -86,7 +86,8 @@ nonisolated struct TimerUndo: Codable, Hashable, Sendable {
 /// A timer in one of the two slots, and once stopped until another timer needs the slot.
 nonisolated struct TimerSlot: Codable, Hashable, Identifiable, Sendable {
     /// For how long after a change what can be tapped now stays off where something else was.
-    static let hold: TimeInterval = 90
+    /// A picture from before was seen for 4 seconds at most in the Live Activity, and for 11 in the widget.
+    static let hold: TimeInterval = 15
     static let count = 2
 
     var timer: SystemSurfaceTimerSnapshot
@@ -134,14 +135,13 @@ nonisolated struct TimerBoard: Codable, Hashable, Sendable {
     /// Until then the Undo of another change may still be seen.
     var undoHeldUntil = Date.distantPast
 
-    /// From then on the change can no longer be undone, and what was held or stopped can be tapped.
+    /// From then on what was held or stopped can be tapped.
     var settlesAt: Date {
         changedAt.addingTimeInterval(TimerSlot.hold)
     }
 
-    /// Undo that is held is not offered later either: by then it is too late for it.
-    var offeredUndo: TimerUndo? {
-        undoHeldUntil <= changedAt ? undo : nil
+    var undoEndsAt: Date {
+        changedAt.addingTimeInterval(TimerGoBackPolicy.surfaceUndoWindow)
     }
 
     /// Whether the Stop of no other timer can still be seen, where there is one place for all.
@@ -154,7 +154,7 @@ nonisolated struct TimerBoard: Codable, Hashable, Sendable {
     /// The slots from the top, and what is below them.
     func places(at date: Date) -> [SurfacePlace] {
         let isSettled = settlesAt <= date
-        let undo = isSettled ? nil : offeredUndo
+        let undo = undoHeldUntil <= date && date < undoEndsAt ? undo : nil
         return (0 ..< TimerSlot.count).map { index in
             guard slots.indices.contains(index) else { return .empty }
             let slot = slots[index]
@@ -191,8 +191,9 @@ nonisolated struct TimerBoard: Codable, Hashable, Sendable {
         next.hiddenCount = running.count - next.slots.count { $0.stoppedAt == nil }
         // One before the change that was undone is not offered: a second tap must not undo it as well.
         next.undo = latest.flatMap { (isChanged ? $0.date > changedAt : $0.undo.segmentID == undo?.segmentID) ? $0.undo : nil }
-        if let seen = offeredUndo, seen != next.undo {
-            next.undoHeldUntil = min(now, settlesAt).addingTimeInterval(TimerSlot.hold)
+        // The system may take the one of before away only long after it ended.
+        if undo != nil, undo != next.undo, now < changedAt.addingTimeInterval(TimerGoBackPolicy.lateUndoWindow) {
+            next.undoHeldUntil = now.addingTimeInterval(TimerSlot.hold)
         }
         // A slot is also given up, or taken back.
         if isChanged || wasSettled && next.slots.map(\.canResume) != slots.map(\.canResume) { next.changedAt = now }

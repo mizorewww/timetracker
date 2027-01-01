@@ -16,7 +16,7 @@ nonisolated struct WidgetSnapshot: Codable, Equatable, Sendable {
 
     /// When something looks different, or can be tapped, without a new snapshot.
     var changeDates: [Date] {
-        frames.flatMap { [$0.from, $0.from.addingTimeInterval(WidgetFrame.hold)] } + activeTimers.compactMap(\.endsAt)
+        frames.flatMap { [$0.from, $0.from.addingTimeInterval(TimerSlot.hold)] } + activeTimers.compactMap(\.endsAt)
     }
 
     func frame(at date: Date) -> WidgetFrame? {
@@ -27,7 +27,7 @@ nonisolated struct WidgetSnapshot: Codable, Equatable, Sendable {
     /// One start or stop puts nothing else where something could be tapped; what several did waits.
     func isSettled(at date: Date, _ action: (WidgetFrame) -> UUID?) -> Bool {
         guard let frame = frame(at: date),
-              let oldest = frames.lastIndex(where: { $0.from <= date.addingTimeInterval(-WidgetFrame.hold) })
+              let oldest = frames.lastIndex(where: { $0.from <= date.addingTimeInterval(-TimerSlot.hold) })
         else { return false }
         return frames[oldest...].allSatisfy { $0.from > date || action($0) == nil || action($0) == action(frame) }
     }
@@ -36,12 +36,10 @@ nonisolated struct WidgetSnapshot: Codable, Equatable, Sendable {
 /// What the widget shows from a time on: the timers in their rows, and beside them, or on the
 /// small one instead of them, the tasks to start. Neither ever takes a place of the other.
 nonisolated struct WidgetFrame: Codable, Equatable, Sendable {
-    /// For how long a picture from before can be seen: it was 11 seconds at most, unless the app was open.
-    static let hold: TimeInterval = 20
     static let taskCount = 3
 
     var from: Date
-    /// One that stopped stays until another timer needs the row, but is drawn only for `hold`.
+    /// One that stopped stays until another timer needs the row, but is drawn only for `TimerSlot.hold`.
     var rows = [TimerSlot?](repeating: nil, count: TimerSlot.count)
     var taskIDs: [UUID] = []
     /// The best ones when `taskIDs` were chosen.
@@ -69,7 +67,7 @@ nonisolated struct WidgetFrame: Codable, Equatable, Sendable {
         suggestions: [SystemSurfaceSuggestionSlot], now: Date, current: (UUID) -> UUID?
     ) -> [WidgetFrame] {
         var frames = old.filter { $0.from <= now }
-        frames.removeFirst(frames.lastIndex { $0.from <= now.addingTimeInterval(-hold) } ?? 0)
+        frames.removeFirst(frames.lastIndex { $0.from <= now.addingTimeInterval(-TimerSlot.hold) } ?? 0)
         let before = frames.last ?? WidgetFrame(from: now)
         let isChanged = known != Set(running.map(\.id))
         var frame = before

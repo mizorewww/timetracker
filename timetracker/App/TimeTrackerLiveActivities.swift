@@ -112,7 +112,7 @@ final class LiveActivityCoordinator {
             {
                 await activity.end(
                     stopped.map { ActivityContent(state: $0, staleDate: nil) },
-                    dismissalPolicy: stopped?.board.map { .after($0.settlesAt) } ?? .immediate
+                    dismissalPolicy: stopped?.board.map { .after($0.undoEndsAt) } ?? .immediate
                 )
             }
             shown = nil

@@ -154,7 +154,7 @@ actor CommittedMutationSystemSurfaceMaterializer {
                 )
             }
         let trackableTaskIDs = Set(catalog.trackableTasks.map(\.id))
-        let latest = try ledger.latestTimerChange(at: now, within: TimerSlot.hold).flatMap { latest in
+        let latest = try ledger.latestTimerChange(at: now, within: TimerGoBackPolicy.surfaceUndoWindow).flatMap { latest in
             readableSegments.first { $0.id == latest.change.segmentID }.map { segment in
                 (undo: TimerUndo(
                     kind: segment.endedAt == nil ? .start : .stop,

@@ -84,11 +84,12 @@ extension TimeTrackerStore {
         )
     }
 
-    /// The record of `recentlyStoppedTimer` as it is now, while it `canResume`.
+    /// The record of `recentlyStoppedTimer` as it is now, while it `canResume`. That of an earlier day still
+    /// takes its note, whatever became of today.
     var stoppedTimerRecord: PreviousTimer? {
         recentlyStoppedTimer
             .flatMap { ledgerDomainStore.segment(for: $0.segmentID) }
-            .flatMap { canResume($0.taskID) ? $0 : nil }
+            .flatMap { canResume($0.taskID) || latestTaskID(for: $0.taskID) != $0.taskID ? $0 : nil }
             .map { previousTimer(from: LedgerSegmentSnapshot($0)) }
     }
 

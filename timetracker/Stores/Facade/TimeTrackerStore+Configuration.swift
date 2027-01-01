@@ -5,7 +5,7 @@ extension TimeTrackerStore {
     /// Runs once per scene. Throws the first startup step failure, after every
     /// step has run, so that the scene can present it.
     func configureIfNeeded(context: ModelContext) throws {
-        guard AppCloudSync.allowsUserWrites, taskRepository == nil else { return }
+        guard taskRepository == nil else { return }
         configureRepositoriesIfNeeded(context: context)
         installSyncObservers()
 

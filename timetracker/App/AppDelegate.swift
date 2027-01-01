@@ -36,7 +36,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
                   event.type == .import, event.endDate != nil, event.succeeded
             else { return }
             MainActor.assumeIsolated {
-                guard UIApplication.shared.connectedScenes.isEmpty, AppCloudSync.allowsUserWrites else { return }
+                guard UIApplication.shared.connectedScenes.isEmpty else { return }
                 SystemActionEffects.apply(
                     events: [.fullSync]
                 )

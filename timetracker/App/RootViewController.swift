@@ -1,16 +1,13 @@
 import UIKit
 
-/// The window's root: the shell, or the recovery page while the store cannot
-/// be written.
+/// The window's root, around the shell.
 final class RootViewController: UIViewController {
     private let context: SceneContext
-    private var showsShell = false
 
     /// Where an undo or redo comes from: what was typed in the field with the caret,
     /// which the field keeps itself, and then the steps of the window.
     private var histories: [UndoManager] {
-        guard showsShell else { return [] }
-        return [viewIfLoaded?.window?.firstResponder?.undoManager, context.undoManager].compactMap(\.self)
+        [viewIfLoaded?.window?.firstResponder?.undoManager, context.undoManager].compactMap(\.self)
     }
 
     /// Not the steps of the window while an alert is open: what changes behind it cannot be seen.
@@ -54,13 +51,9 @@ final class RootViewController: UIViewController {
 
     /// Called once the scene's store is configured.
     func showContent() {
-        let safety = AppCloudSync.persistenceWriteSafety
-        showsShell = safety == .ready
-        setContent(showsShell
-            ? ShellController(context: context)
-            : PersistenceRecoveryViewController(safety: safety))
+        setContent(ShellController(context: context))
         // UI tests wait for this identifier before they touch the app.
-        if showsShell { view.accessibilityIdentifier = "app.initialConfiguration.ready" }
+        view.accessibilityIdentifier = "app.initialConfiguration.ready"
     }
 
     var currentPage: UIViewController? { (children.first as? ShellController)?.currentPage }
@@ -68,7 +61,6 @@ final class RootViewController: UIViewController {
     // MARK: - Menu commands & window-wide undo
 
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
-        if action == #selector(performAppCommand) { return showsShell }
         if action == #selector(undo(_:)) { return history(\.canUndo) != nil }
         if action == #selector(redo(_:)) { return history(\.canRedo) != nil }
         return super.canPerformAction(action, withSender: sender)

@@ -136,7 +136,7 @@ private extension SyncFeedbackState {
         case .available, .recentlySynced: .systemGreen
         case .syncing: .systemBlue
         case .offline, .needsRestart: .systemOrange
-        case .failed, .temporaryStore: .systemRed
+        case .failed: .systemRed
         case .localOnly: .systemGray
         }
     }

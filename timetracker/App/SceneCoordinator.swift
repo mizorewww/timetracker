@@ -62,7 +62,6 @@ final class SceneCoordinator {
         // The widget may have started the app without a window.
         context.recordOutsideTimerChange()
         rootViewController.showContent()
-        guard AppCloudSync.allowsUserWrites else { return }
         let router = context.presentationRouter
         UnfinishedDrafts.resume(in: context)
         sheetTask = Task { [weak self] in
@@ -82,7 +81,6 @@ final class SceneCoordinator {
 
     func setActive(_ isActive: Bool) {
         if isActive == false { context.presentationRouter.saveOpenTaskDetail() }
-        guard AppCloudSync.allowsUserWrites else { return }
         newDayTask?.cancel()
         guard isActive else { return }
         let store = context.store
@@ -100,7 +98,7 @@ final class SceneCoordinator {
     /// Runs the pending link; one that must wait for an open sheet stays
     /// pending unless a newer link arrived meanwhile.
     private func drainPendingDeepLink() {
-        guard AppCloudSync.allowsUserWrites, context.store.taskRepository != nil,
+        guard context.store.taskRepository != nil,
               let url = pendingDeepLink.take()
         else { return }
         if context.handleDeepLink(url) == .deferred {

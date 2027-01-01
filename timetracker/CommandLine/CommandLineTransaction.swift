@@ -97,6 +97,7 @@ final class CommandLineTransaction {
 
         // A day that was skipped cannot be done, nor the other way around.
         try skipDays(false)
+        try refusePlansOnSkippedDays()
         try complete(commit.completions)
         try skipDays(true)
         try recordTime()
@@ -542,6 +543,19 @@ final class CommandLineTransaction {
         let isDoneNow = try completionLookup()
         for tick in asked where try isDoneNow(tick.table, tick.id) != tick.isDone {
             throw refusal(tick.table, tick.id, "a line of a task and the task itself cannot be ticked and reopened in one script.")
+        }
+    }
+
+    private func refusePlansOnSkippedDays() throws {
+        let edits = (edits["pageLines"] ?? []).filter { edit in
+            edit.isNew || ["dayKey", "taskID"].contains(where: edit.sets) || edit.sets("startsAt") && edit.fields["startsAt"] != .null
+        }
+        guard !edits.isEmpty else { return }
+        let lines = try DatabaseSchema.pageLinesTable.fetchWinners(reader: reader).latestByID(), facts = try ledger.tasks.recurrenceFacts()
+        for edit in edits {
+            guard let line = lines[edit.id], line.projectID == nil, let taskID = line.taskID,
+                  let skipped = facts.skippedTaskID(for: taskID, on: line.dayKey), let day = facts.occurrence(ofTask: skipped) else { continue }
+            throw refusal("pageLines", edit.id, "its task is skipped on \(day.occurrenceDayKey). First set skippedAt of taskRecurrenceOccurrences (\(day.id.uuidString)) to null.")
         }
     }
 

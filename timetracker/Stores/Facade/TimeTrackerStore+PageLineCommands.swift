@@ -60,10 +60,10 @@ extension TimeTrackerStore {
         return obstacle
     }
 
-    /// The skipped day that the task has there. Nothing is planned on it, and nothing planned is shown, before it is taken back.
+    /// The skipped day that the task has there. Nothing planned on it is shown.
     func skip(of taskID: UUID, on dayKey: String) -> TaskOccurrenceSkip? {
         let recurrence = taskDomainStore.recurrence
-        guard case let .refused(id, .skippedDay) = recurrence.day(of: taskID, on: dayKey) else { return nil }
+        guard let id = recurrence.skippedTaskID(for: taskID, on: dayKey) else { return nil }
         return TaskOccurrenceSkip(taskID: id, dayKey: recurrence.occurrence(ofTask: id)?.occurrenceDayKey ?? dayKey, isSkipped: true)
     }
 

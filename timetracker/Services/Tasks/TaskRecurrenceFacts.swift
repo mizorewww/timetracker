@@ -118,6 +118,11 @@ nonisolated struct TaskRecurrenceFacts {
         return dayKey > todayKey ? .refused(templateID, .futureDay) : .missing(rule)
     }
 
+    /// The task of the skipped day that `taskID` has there. Nothing is planned on it before it is taken back.
+    func skippedTaskID(for taskID: UUID, on dayKey: String) -> UUID? {
+        if case let .refused(id, .skippedDay) = day(of: taskID, on: dayKey) { id } else { nil }
+    }
+
     /// The task that a row of `taskID` acts on: a repeating one on its latest day.
     func actionTaskID(for taskID: UUID) -> UUID {
         isRepeating(taskID) ? workTaskID(for: taskID) : taskID

@@ -172,8 +172,10 @@ private final class WeekDayView: UIControl, UIDropInteractionDelegate {
         isAccessibilityElement = true
         layer.cornerRadius = 12
         addInteraction(UIDropInteraction(delegate: self))
-        // Holding a dragged item over a day shows that day.
-        addInteraction(UISpringLoadedInteraction(interactionBehavior: nil, interactionEffect: NoSpringLoadedEffect()) { [weak self] _, _ in self?.sendActions(for: .touchUpInside) })
+        // Holding a dragged item over a day shows that day, if it can be dropped there.
+        addInteraction(UISpringLoadedInteraction(interactionBehavior: nil, interactionEffect: NoSpringLoadedEffect()) { [weak self] _, _ in
+            if self?.backgroundColor != nil { self?.sendActions(for: .touchUpInside) }
+        })
 
         weekdayLabel.font = Theme.font(.caption2, weight: .medium)
         numberLabel.font = Theme.font(.callout, weight: .semibold, monospacedDigits: true)

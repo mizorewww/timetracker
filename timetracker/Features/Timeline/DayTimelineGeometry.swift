@@ -75,6 +75,19 @@ nonisolated struct DayTimelineGeometry: Equatable, Sendable {
         let (actualLanes, _) = TimelineLaneAssigner.assign(actuals.map(\.interval))
         let narrow = planLanes.map { $0.laneCount > 1 && (planColumnWidth / CGFloat($0.laneCount)) < Self.narrowLaneWidthThreshold }
 
+        var untracked: [DateInterval] = []
+        if dayRelation != .future {
+            let pastEnd = dayRelation == .today ? min(now, dayInterval.end) : dayInterval.end
+            var cursor = dayInterval.start
+            for block in Self.mergedIntervals(actuals.compactMap {
+                let (s, e) = (max($0.interval.start, dayInterval.start), min($0.interval.end, pastEnd))
+                return e > s ? DateInterval(start: s, end: e) : nil
+            }) + [DateInterval(start: pastEnd, duration: 0)] {
+                if block.start.timeIntervalSince(cursor) >= 60 { untracked.append(DateInterval(start: cursor, end: block.start)) }
+                cursor = max(cursor, block.end)
+            }
+        }
+
         let axis = TimelineElasticAxis(
             anchorDates: [dayInterval.start, dayInterval.end] + plans.flatMap { [$0.clipped.start, $0.clipped.end] } + actuals.flatMap { [$0.interval.start, $0.interval.end] },
             pointsPerSecond: Self.pointsPerSecond,
@@ -82,7 +95,9 @@ nonisolated struct DayTimelineGeometry: Equatable, Sendable {
                 (plans[i].clipped, narrow[i]
                     ? conflictMinimumRowHeight(planLanes[i].laneCount, plans[i].extraLinesBeside)
                     : minimumRowHeight + CGFloat(plans[i].extraLines) * extraLineHeight)
-            } + actuals.map { ($0.interval, $0.minimumHeight) },
+            } + actuals.map { ($0.interval, $0.minimumHeight) }
+                // One worth filling in is as high as a finger, and says what it is.
+                + untracked.filter { $0.duration >= TimeInterval(TimelineDateMath.minimumBlockMinutes * 60) }.map { ($0, Theme.minimumTarget) },
             comparedGroups: Dictionary(grouping: plans.indices) { planLanes[$0].group }.values.map { $0.map { plans[$0].clipped } }
         )
         self.axis = axis
@@ -108,20 +123,7 @@ nonisolated struct DayTimelineGeometry: Equatable, Sendable {
         }
         planGaps = pGaps
 
-        var uGaps: [GapPlacement] = []
-        if dayRelation != .future {
-            let pastEnd = dayRelation == .today ? min(now, dayInterval.end) : dayInterval.end
-            var cursor = dayInterval.start
-            for block in Self.mergedIntervals(actuals.compactMap {
-                let (s, e) = (max($0.interval.start, dayInterval.start), min($0.interval.end, pastEnd))
-                return e > s ? DateInterval(start: s, end: e) : nil
-            }) {
-                if block.start.timeIntervalSince(cursor) >= 60 { uGaps.append(gap(cursor, block.start)) }
-                cursor = max(cursor, block.end)
-            }
-            if pastEnd.timeIntervalSince(cursor) >= 60 { uGaps.append(gap(cursor, pastEnd)) }
-        }
-        untrackedGaps = uGaps
+        untrackedGaps = untracked.map { gap($0.start, $0.end) }
 
         axisLines = stride(from: dayInterval.start, to: dayInterval.end, by: 3600).map { d in
             let y = axis.position(of: d)

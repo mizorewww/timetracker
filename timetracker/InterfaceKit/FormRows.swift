@@ -641,14 +641,13 @@ final class FormTextView: GrowingTextView {
 }
 
 private extension Date {
-    /// A picker cuts off the seconds, also when only the day was changed.
+    /// A time that was chosen is a whole minute. One that stayed, with only the day changed, keeps its seconds.
     func keepingSeconds(of old: Date) -> Date {
         let calendar = Calendar.current
         let time = calendar.dateComponents([.hour, .minute], from: self)
-        guard time == calendar.dateComponents([.hour, .minute], from: old),
-              let start = calendar.dateInterval(of: .minute, for: self)?.start,
+        guard let start = calendar.dateInterval(of: .minute, for: self)?.start,
               let oldStart = calendar.dateInterval(of: .minute, for: old)?.start
         else { return self }
-        return start.addingTimeInterval(old.timeIntervalSince(oldStart))
+        return time == calendar.dateComponents([.hour, .minute], from: old) ? start.addingTimeInterval(old.timeIntervalSince(oldStart)) : start
     }
 }

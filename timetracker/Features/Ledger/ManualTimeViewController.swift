@@ -4,7 +4,7 @@ import UIKit
 final class ManualTimeViewController: LedgerEditorViewController {
     private let initialDraft: ManualTimeDraft
     private var draft: ManualTimeDraft
-    /// What the start keeps when it moves. The end may be nearer, since nothing ends in the future.
+    /// What the start keeps when it moves, in whole minutes as the start is then. The end may be nearer, since nothing ends in the future.
     private var duration: TimeInterval
 
     init(context: SceneContext, draft: ManualTimeDraft, edited: ManualTimeDraft? = nil) {
@@ -46,7 +46,7 @@ final class ManualTimeViewController: LedgerEditorViewController {
 
     private func moveStart(to start: Date) {
         draft.startedAt = start
-        draft.endedAt = max(start, min(start.addingTimeInterval(duration), now))
+        draft.endedAt = max(start, min(start.addingTimeInterval((duration / 60).rounded(.up) * 60), now))
     }
 
     private func moveEnd(to end: Date) {

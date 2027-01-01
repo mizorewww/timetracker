@@ -89,6 +89,12 @@ nonisolated struct WidgetFrame: Codable, Equatable, Sendable {
             if let row { frame.rows[row] = TimerSlot(timer: timer) }
         }
         frame.busyTaskIDs = running.compactMap { current($0.taskID) }
+        frame.taskIDs = before.taskIDs.map { current($0) ?? $0 }
+        // One that was not suggested takes the last place, to be started again there once it was stopped.
+        for task in frame.busyTaskIDs where (before.busyTaskIDs + frame.taskIDs).contains(task) == false {
+            let free = frame.taskIDs.indices.filter { frame.starts($0) != nil }
+            if frame.taskIDs.count == taskCount, free.count > 1 { frame.taskIDs[free.last!] = task }
+        }
         for hour in suggestions {
             frame.from = hour.from
             // A start or a stop leaves the tasks where they are.
@@ -103,7 +109,6 @@ nonisolated struct WidgetFrame: Codable, Equatable, Sendable {
         let top = Array(best.prefix(Self.taskCount))
         let keepsAll = keepsAll || top == ranked
         ranked = top
-        taskIDs = taskIDs.map { current($0) ?? $0 }
         let kept = taskIDs.filter { busyTaskIDs.contains($0) || (keepsAll ? current($0) != nil : top.contains($0)) }
         taskIDs = (kept + best.filter { kept.contains($0) == false }).prefix(Self.taskCount).keepingPlaces(of: taskIDs)
         // With nothing left to start, the one that has been timed longest gives its place up.

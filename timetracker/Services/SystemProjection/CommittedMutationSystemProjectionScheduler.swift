@@ -58,6 +58,15 @@ final class CommittedMutationSystemProjectionScheduler {
     /// The newest one that each sink has yet to publish.
     private var pending: [CommittedMutationSystemProjectionSink: CommittedMutationSystemProjectionMaterialization] = [:]
     private var publishing: [CommittedMutationSystemProjectionSink: Task<Void, Never>] = [:]
+    /// When more can be tapped in the Live Activity.
+    private var settlesAt: Date?
+    private var awake: Task<Void, Never>?
+    /// The next one begins before this one ends, or the app would stop in between.
+    private var background = UIBackgroundTaskIdentifier.invalid {
+        willSet {
+            if background != .invalid { UIApplication.shared.endBackgroundTask(background) }
+        }
+    }
 
     func enqueue(
         events: Set<StoreDomainEvent>,
@@ -72,12 +81,31 @@ final class CommittedMutationSystemProjectionScheduler {
         drainTask = Task { [weak self] in
             await self?.drain()
         }
-        // The app may leave the screen at once, and would stop before the surfaces have it.
-        let background = UIApplication.shared.beginBackgroundTask()
-        Task {
-            await waitForSurfaces(atMost: .seconds(20))
-            UIApplication.shared.endBackgroundTask(background)
+        stayAwake()
+    }
+
+    /// The app may leave the screen at once, and would stop before the surfaces have it. The system ends
+    /// an app that keeps the time it was given.
+    private func stayAwake() {
+        awake?.cancel()
+        background = UIApplication.shared.beginBackgroundTask { self.sleep() }
+        awake = Task {
+            await waitForSurfaces(atMost: .seconds(10))
+            await settle()
+            if Task.isCancelled == false { sleep() }
         }
+    }
+
+    private func sleep() {
+        awake?.cancel()
+        background = .invalid
+    }
+
+    /// The Live Activity is drawn again only by the app, or by the system two minutes later.
+    private func settle() async {
+        guard let settlesAt, settlesAt > Date() else { return }
+        try? await Task.sleep(for: .seconds(settlesAt.timeIntervalSinceNow))
+        if Task.isCancelled == false { enqueue(events: [], forcedSinks: [.liveActivity]) }
     }
 
     /// Waits until the widget has its snapshot and the Live Activity its update. The system draws what was
@@ -121,6 +149,7 @@ final class CommittedMutationSystemProjectionScheduler {
             )
             return
         }
+        settlesAt = materialization.widgetSnapshot.board.settlesAt
         for sink in CommittedMutationSystemProjectionSink.allCases
             where sinks.contains(sink)
         {

@@ -19,14 +19,14 @@ nonisolated struct LiveActivityTimer: Codable, Hashable, Sendable {
     /// The system draws it as stale once after `redrawsAt`, and never again without the app.
     func places(isStale: Bool) -> [SurfacePlace] {
         let board = board ?? TimerBoard()
-        return board.places(at: isStale ? max(Date(), board.settlesAt) : Date())
+        return board.places(at: isStale ? max(Date(), board.undoEndsAt) : Date())
     }
 
     /// When a focus ends, unless Undo has to go or a Stop to come back before.
     var redrawsAt: Date? {
         let running = board?.slots.filter { $0.stoppedAt == nil } ?? []
-        let mustSettle = board?.offeredUndo != nil || running.contains(where: \.isHeld)
-        return mustSettle ? board?.settlesAt : running.compactMap(\.timer.endsAt).min() ?? board?.settlesAt
+        let mustSettle = board?.undo != nil || running.contains(where: \.isHeld)
+        return mustSettle ? board?.undoEndsAt : running.compactMap(\.timer.endsAt).min() ?? board?.undoEndsAt
     }
 }
 

@@ -13,12 +13,7 @@ struct SmallWidgetContent: View {
             if let frame = snapshot.frame(at: date), frame.isIdle, frame.taskIDs.isEmpty == false {
                 ForEach(0 ..< WidgetFrame.taskCount, id: \.self) { index in
                     WidgetTaskButton(snapshot: snapshot, index: index, date: date) { task in
-                        HStack(spacing: 6) {
-                            Image(systemName: "play.fill")
-                                .foregroundStyle(Color(hex: task.colorHex) ?? .accentColor)
-                            WidgetTitle(title: task.title)
-                        }
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                        WidgetStartLabel(task: task)
                     }
                     .padding(.trailing, WidgetTimers.stopWidth + 6)
                     .background { WidgetBlank() }
@@ -44,7 +39,7 @@ struct MediumWidgetContent: View {
         } else {
             HStack(spacing: 10) {
                 WidgetTimers(snapshot: snapshot, date: date)
-                VStack(spacing: 6) {
+                VStack(spacing: 10) {
                     HStack(spacing: 4) {
                         tile(0)
                         inboxButton
@@ -52,28 +47,17 @@ struct MediumWidgetContent: View {
                     ForEach(1 ..< WidgetFrame.taskCount, id: \.self) { tile($0) }
                 }
                 .frame(maxWidth: .infinity)
+                .background { WidgetBlank() }
             }
             .padding(10)
         }
     }
 
-    /// The first tile shares its row with the Inbox button and has no room for an icon.
     private func tile(_ index: Int) -> some View {
         WidgetTaskButton(snapshot: snapshot, index: index, date: date) { task in
-            HStack(spacing: 6) {
-                WidgetTaskBar(colorHex: task.colorHex)
-                if index > 0 {
-                    Image(systemName: TaskSymbolDefaults.resolvedIconName(task.iconName))
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(Color(hex: task.colorHex) ?? .accentColor)
-                        .accessibilityHidden(true)
-                }
-                WidgetTitle(title: task.title)
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 8)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            .background(.quaternary.opacity(0.75), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            WidgetStartLabel(task: task)
+                .padding(.horizontal, 8)
+                .background(.quaternary.opacity(0.75), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
     }
 
@@ -93,6 +77,19 @@ struct MediumWidgetContent: View {
     }
 }
 
+private struct WidgetStartLabel: View {
+    let task: WidgetRecentTaskSnapshot
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "play.fill")
+                .foregroundStyle(Color(hex: task.colorHex) ?? .accentColor)
+            WidgetTitle(title: task.title)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+}
+
 /// Starts the task that is suggested in one place.
 private struct WidgetTaskButton<Label: View>: View {
     let snapshot: WidgetSnapshot
@@ -104,7 +101,7 @@ private struct WidgetTaskButton<Label: View>: View {
         let frame = snapshot.frame(at: date)
         let task = snapshot.recentTasks.first { $0.taskID == frame?.taskIDs.dropFirst(index).first }
         if let task, frame?.starts(index) != nil, snapshot.isSettled(at: date, { $0.starts(index) }) {
-            WidgetActionButton(intent: WidgetStartTimerIntent(taskID: task.taskID.uuidString)) { isPressed in
+            SurfaceActionButton(intent: WidgetStartTimerIntent(taskID: task.taskID.uuidString)) { isPressed in
                 label(task).contentShape(Rectangle()).opacity(isPressed ? 0.4 : 1)
             }
             .accessibilityLabel(Text(String.localizedStringWithFormat(localized("widget.action.startTaskFormat"), task.title)))
@@ -128,11 +125,11 @@ private struct WidgetTimers: View {
     var body: some View {
         let frame = snapshot.frame(at: date)
         let rows = (frame?.rows ?? []).map {
-            $0.flatMap { $0.isUndone || ($0.stoppedAt ?? .distantFuture) <= date.addingTimeInterval(-WidgetFrame.hold) ? nil : $0 }
+            $0.flatMap { $0.isUndone || ($0.stoppedAt ?? .distantFuture) <= date.addingTimeInterval(-TimerSlot.hold) ? nil : $0 }
         }
         let hiddenCount = snapshot.activeTimers.count - rows.indices.count { frame?.stops($0) != nil }
-        VStack(alignment: .leading, spacing: 0) {
-            // Each has half the height, so that a finger that misses one does not stop the other.
+        // Each has half the height, and the space between them does nothing, so that a finger that misses one does not stop the other.
+        VStack(alignment: .leading, spacing: 16) {
             ForEach(rows.indices, id: \.self) { index in
                 Group {
                     if let slot = rows[index] {
@@ -157,6 +154,7 @@ private struct WidgetTimers: View {
                     .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             }
         }
+        .background { WidgetBlank() }
     }
 
     private func row(_ slot: TimerSlot, canStop: Bool) -> some View {
@@ -195,7 +193,7 @@ private struct WidgetTimers: View {
                     .accessibilityLabel(TimersText.focusFinished))
             }
         } else if canStop {
-            WidgetActionButton(intent: WidgetStopTimerIntent(segmentID: slot.id.uuidString)) { isPressed in
+            SurfaceActionButton(intent: WidgetStopTimerIntent(segmentID: slot.id.uuidString)) { isPressed in
                 if isPressed { stoppedLabel } else { stopIcon }
             }
             .accessibilityLabel(Text(localized("widget.action.stop")))

@@ -100,6 +100,27 @@ struct InertButton<Label: View>: View {
     }
 }
 
+/// The system takes some seconds to draw a surface again. Only a toggle looks different at once.
+struct SurfaceActionButton<Intent: AppIntent, Label: View>: View {
+    let intent: Intent
+    @ViewBuilder let label: (_ isPressed: Bool) -> Label
+
+    var body: some View {
+        Toggle(isOn: false, intent: intent) {}
+            .toggleStyle(Style(label: label))
+            .accessibilityRemoveTraits(.isToggle)
+            .accessibilityAddTraits(.isButton)
+    }
+
+    private struct Style: ToggleStyle {
+        let label: (Bool) -> Label
+
+        func makeBody(configuration: Configuration) -> some View {
+            label(configuration.isOn)
+        }
+    }
+}
+
 /// Circular red stop button of Watch Smart Stack Live Activities.
 struct CircularStopButton<Intent: AppIntent>: View {
     let intent: Intent

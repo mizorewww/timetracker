@@ -21,8 +21,6 @@ final class ProjectPageViewController: PageEditorViewController {
 
     private var showsChecklistSection = false
     private var isAddingNotes = false
-    /// Decided when the page opens, so that the first tick moves nothing that is below.
-    private var showsCompletedSection: Bool?
     var isTimeAndRecordsExpanded = false
     var isPastOccurrencesExpanded = false
 
@@ -131,7 +129,6 @@ final class ProjectPageViewController: PageEditorViewController {
         if settle() {
             finishedPlaces.settle()
             session.finishedPlaces.settle()
-            showsCompletedSection = nil
             adopt()
             reload()
         }
@@ -252,9 +249,7 @@ final class ProjectPageViewController: PageEditorViewController {
             documentSection(),
         ]
 
-        let showsCompleted = showsCompletedSection ?? (finishedCount > 0)
-        showsCompletedSection = showsCompleted
-        if showsCompleted, finishedCount > 0 { sections.append(completedSection()) }
+        if finishedCount > 0 { sections.append(completedSection()) }
 
         var lowerSections: [ListSection] = []
         if let quickQuantity = directQuantityRecordSection(for: task) {
@@ -814,7 +809,6 @@ final class ProjectPageViewController: PageEditorViewController {
         settle()
         isHidingCompleted.toggle()
         finishedPlaces.settle()
-        showsCompletedSection = nil
         adopt()
         reload()
     }

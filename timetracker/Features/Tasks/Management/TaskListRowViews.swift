@@ -80,9 +80,12 @@ final class ProjectCategoryHeaderCellView: UIView {
         rowStack.alignment = .center
         rowStack.spacing = 4
         rowStack.addArrangedSubview(headerTapArea)
-        // Blank, so that next to the menu it is the menu's.
-        rowStack.addArrangedSubview(UIView())
+        // Beside the title, as the end of the row is above the timers of the tasks below.
         rowStack.addArrangedSubview(menuButton)
+        let blank = UIControl()
+        blank.addAction(UIAction { [weak self] _ in self?.onToggle?() }, for: .touchUpInside)
+        blank.snp.makeConstraints { $0.height.equalTo(Theme.minimumTarget).priority(.high) }
+        rowStack.addArrangedSubview(blank)
         headerTapArea.snp.makeConstraints { make in
             make.height.greaterThanOrEqualTo(Theme.minimumTarget)
         }

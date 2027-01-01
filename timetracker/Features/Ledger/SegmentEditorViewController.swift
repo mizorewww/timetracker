@@ -40,6 +40,7 @@ final class SegmentEditorViewController: LedgerEditorViewController {
     // MARK: - Form
 
     override func makeSections() -> [ListSection] {
+        updateToolbar()
         let allowsUnassigned = draft.source != .pomodoro && draft.baseline.pomodoroPhase == nil
         return [
             ListSection(id: "assignment", header: AppStrings.localized("segment.assignment"), rows: [
@@ -58,15 +59,31 @@ final class SegmentEditorViewController: LedgerEditorViewController {
     }
 
     /// At the bottom, away from the blocks of the timeline that open this: a second tap on one reaches it not.
-    override func viewDidLoad() {
-        super.viewDidLoad()
+    private func updateToolbar() {
         let delete = UIBarButtonItem(
             title: AppStrings.localized("timeline.deleteSegment"),
             primaryAction: UIAction { [weak self] _ in self?.confirmDeletion() }
         )
         delete.tintColor = .systemRed
         delete.accessibilityIdentifier = "segment.delete"
-        toolbarItems = [.flexibleSpace(), delete, .flexibleSpace()]
+        let open = openTask.map { openTask in
+            UIBarButtonItem(title: AppStrings.localized("page.menu.openTask"), primaryAction: UIAction { _ in openTask() })
+        }
+        toolbarItems = [open ?? .flexibleSpace(), .flexibleSpace(), delete] + (open == nil ? [.flexibleSpace()] : [])
+    }
+
+    /// Nil on the page of the task itself.
+    private var openTask: (() -> Void)? {
+        let store = context.store, destination = store.desktopDestination, page = store.openTaskPaths[destination]?.last
+        guard let taskID = draft.taskID, taskID != page, store.isTaskDetailRouteValid(taskID) else { return nil }
+        return { [weak self] in
+            guard let self else { return }
+            view.endEditing(true)
+            func open() {
+                dismiss(animated: true) { store.openTaskDetail(taskID, in: destination, fromTask: page) }
+            }
+            if hasUnsavedChanges { confirmDiscard { open() } } else { open() }
+        }
     }
 
     override func viewWillAppear(_ animated: Bool) {

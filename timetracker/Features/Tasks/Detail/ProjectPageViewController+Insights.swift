@@ -416,7 +416,7 @@ extension ProjectPageViewController {
             id: "history",
             header: AppStrings.localized("task.detail.recentSessions"),
             // The time of the only one is that of the row that opened these.
-            rows: records.map { recordRow($0, showsDuration: records.count > 1) }
+            rows: records.map { recordRow($0, showsDuration: records.count > 1) } + [.addTime(taskID: taskID, context: context)]
         )
     }
 

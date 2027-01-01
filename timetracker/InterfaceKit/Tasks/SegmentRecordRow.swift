@@ -1,8 +1,8 @@
 import UIKit
 
 extension ListRow {
-    /// One ledger record: tap edits the record; the ellipsis and context menu
-    /// edit, open its task, repeat or delete it. `entry` overrides the stored
+    /// One ledger record: tap edits the record; the context menu and a swipe
+    /// open its task or delete it. `entry` overrides the stored
     /// segment with the visible part of it.
     static func segmentRecord(
         id: String,
@@ -57,8 +57,8 @@ extension ListRow {
         )
     }
 
-    /// What every ledger record offers, from an ellipsis and a context menu:
-    /// edit, choose a task for time without one, open task (when applicable), repeat or delete.
+    /// What every ledger record offers, from a context menu and a swipe:
+    /// edit, choose a task for time without one, open task (when applicable) or delete.
     func recordMenu(
         for segment: TimeSegment,
         on day: Date,
@@ -74,8 +74,7 @@ extension ListRow {
             presenter: presenter,
             openTask: openTask
         )
-        row.menuButtonTitle = context.store.taskDisplay(for: segment.taskID).title
-        // One that is missed by a finger opens the menu of the next.
+        row.trailingSwipe = row.menu.filter { $0.isDestructive || $0.swipeTitle != nil }.reversed()
         row.menuTitle = context.store.recordName(SegmentEditorDraftBaseline(segment: segment))
         return row
     }
@@ -102,17 +101,18 @@ extension ListRow {
         )
         if let openTask {
             actions.append(
-                RowAction(title: AppStrings.localized("page.menu.openTask"), symbol: "arrow.up.forward.square") {
+                RowAction(
+                    title: AppStrings.localized("page.menu.openTask"), swipeTitle: AppStrings.localized("page.chip.open"),
+                    symbol: "arrow.up.forward.square"
+                ) {
                     openTask()
                 }
             )
         }
         actions += [
-            RowAction(title: AppStrings.addTime, symbol: "calendar.badge.plus") {
-                context.presentationRouter.presentManualTime(taskID: taskID, on: day, using: store)
-            },
             RowAction(
                 title: AppStrings.localized("timeline.deleteSegment"),
+                swipeTitle: AppStrings.delete,
                 symbol: "trash",
                 isDestructive: true
             ) { [weak presenter] in
@@ -132,6 +132,15 @@ extension ListRow {
             },
         ]
         return actions
+    }
+}
+
+extension ListRow {
+    /// At the end of a list of records.
+    static func addTime(taskID: UUID? = nil, on day: Date? = nil, context: SceneContext) -> ListRow {
+        .button(id: "record.add", title: AppStrings.addTime, symbol: "calendar.badge.plus") {
+            context.presentationRouter.presentManualTime(taskID: taskID, on: day, using: context.store)
+        }
     }
 }
 

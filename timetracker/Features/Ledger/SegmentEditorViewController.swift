@@ -66,24 +66,30 @@ final class SegmentEditorViewController: LedgerEditorViewController {
         )
         delete.tintColor = .systemRed
         delete.accessibilityIdentifier = "segment.delete"
-        let open = openTask.map { openTask in
-            UIBarButtonItem(title: AppStrings.localized("page.menu.openTask"), primaryAction: UIAction { _ in openTask() })
+        let open = openableTask.map { taskID in
+            UIBarButtonItem(title: AppStrings.localized("page.menu.openTask"), primaryAction: UIAction { [weak self] _ in
+                self?.openTask(taskID)
+            })
         }
         toolbarItems = [open ?? .flexibleSpace(), .flexibleSpace(), delete] + (open == nil ? [.flexibleSpace()] : [])
     }
 
+    private var openPage: UUID? {
+        context.store.openTaskPaths[context.store.desktopDestination]?.last
+    }
+
     /// Nil on the page of the task itself.
-    private var openTask: (() -> Void)? {
-        let store = context.store, destination = store.desktopDestination, page = store.openTaskPaths[destination]?.last
-        guard let taskID = draft.taskID, taskID != page, store.isTaskDetailRouteValid(taskID) else { return nil }
-        return { [weak self] in
-            guard let self else { return }
-            view.endEditing(true)
-            func open() {
-                dismiss(animated: true) { store.openTaskDetail(taskID, in: destination, fromTask: page) }
-            }
-            if hasUnsavedChanges { confirmDiscard { open() } } else { open() }
+    private var openableTask: UUID? {
+        draft.taskID.flatMap { $0 != openPage && context.store.isTaskDetailRouteValid($0) ? $0 : nil }
+    }
+
+    private func openTask(_ taskID: UUID) {
+        view.endEditing(true)
+        let store = context.store, page = openPage
+        let open: @MainActor () -> Void = { [weak self] in
+            self?.dismiss(animated: true) { store.openTaskDetail(taskID, in: store.desktopDestination, fromTask: page) }
         }
+        if hasUnsavedChanges { confirmDiscard(action: open) } else { open() }
     }
 
     override func viewWillAppear(_ animated: Bool) {

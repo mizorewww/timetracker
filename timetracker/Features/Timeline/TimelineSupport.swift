@@ -88,6 +88,8 @@ struct TimelineDragPayload: Equatable {
 /// and today's custom step sits in `stepText`.
 struct TimelineLinePresentation: Equatable {
     let title: String
+    /// The project, or the task above it.
+    let parentPath: String?
     let stepText: String?
     let editableText: String
     let symbolName: String
@@ -130,6 +132,7 @@ struct TimelineLinePresentation: Equatable {
         let task = line.taskID.flatMap(store.task(for:))
         let visual = TaskVisualPresentation(iconName: task?.iconName, colorHex: task?.colorHex)
         title = task?.title ?? line.text
+        parentPath = task.flatMap(store.parentPath)
         stepText = line.hasCustomStep ? UserText.singleLine(line.text).nilIfEmpty : nil
         editableText = line.hasCustomStep ? line.text : title
         symbolName = visual.symbolName

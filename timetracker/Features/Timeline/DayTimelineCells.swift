@@ -264,6 +264,8 @@ final class TimelinePlanBlockCell: UICollectionViewCell, TimelineScrollingBlock 
             p.due.map { TimelineLinePresentation.Due.flagged($0.text, font: noteFont, color: $0.color) },
             // With a step of its own the day has only that step done, not the task.
             p.stepText.map { .strikethrough($0, completed: p.isCompleted, font: noteFont, color: .secondaryLabel) },
+            // A narrow block has no line to spare for it.
+            narrow ? nil : p.parentPath.map { NSAttributedString(string: $0, attributes: [.font: noteFont, .foregroundColor: UIColor.secondaryLabel]) },
         ].compactMap(\.self)
 
         capsuleView.snp.remakeConstraints {
@@ -301,7 +303,7 @@ final class TimelinePlanBlockCell: UICollectionViewCell, TimelineScrollingBlock 
 
         accessibilityIdentifier = "timeline.plan.block.\(item.lineID.uuidString)"
         contentView.accessibilityLabel = [
-            p.title, "\(item.timeRangeText) · \(item.durationText)", p.due?.text, p.stepText,
+            p.title, "\(item.timeRangeText) · \(item.durationText)", p.due?.text, p.stepText, p.parentPath,
             item.isConflicting ? AppStrings.localized("timeline.conflict") : nil,
             item.isRunning ? AppStrings.running : nil,
             p.isCompleted ? AppStrings.localized("editor.checklist.state.completed") : nil,

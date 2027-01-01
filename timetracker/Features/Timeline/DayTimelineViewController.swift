@@ -369,7 +369,7 @@ final class DayTimelineViewController: UIViewController,
             planItems: scheduled.compactMap { l in
                 store.plannedInterval(for: l).map {
                     let breaks = TimelinePlanBlockCell.breaksTime(of: $0, columnWidth: metrics.plan?.width ?? width, traits)
-                    return (l.id, $0, min(1, noteCount(l)) + (breaks ? 1 : 0), noteCount(l))
+                    return (l.id, $0, (noteCount(l) > 0 || presentations[l.id]?.parentPath != nil ? 1 : 0) + (breaks ? 1 : 0), noteCount(l))
                 }
             },
             actualItems: hasActual ? zip(snap.timeline.entries, actualPlaces).map { entry, place in

@@ -47,7 +47,7 @@ struct TaskTreeRowModel: Identifiable, Equatable {
 struct TaskTreeSection: Identifiable, Equatable {
     let id: String
     let categoryID: UUID?
-    let title: String
+    var title: String
     let iconName: String
     let colorHex: String?
     let includesInForecast: Bool

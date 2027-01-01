@@ -17757,6 +17757,29 @@
         }
       }
     },
+    "taskLocation.uncategorizedHeader": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tasks Without a Category"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无分类的任务"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無分類的任務"
+          }
+        }
+      }
+    },
     "taskPicker.classify.createAndAssignFormat": {
       "extractionState": "manual",
       "localizations": {

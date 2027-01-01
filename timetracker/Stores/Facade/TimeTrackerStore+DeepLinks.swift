@@ -35,9 +35,12 @@ extension SceneContext {
             return .handled
         case let .stopTimer(taskID):
             let segments = taskID.map { [store.activeSegment(for: $0)].compactMap(\.self) } ?? store.activeSegments
-            guard segments.count == 1 else { return .rejected }
             store.showDestination(.today)
-            stop(segments[0])
+            if segments.count == 1 {
+                stop(segments[0])
+            } else {
+                undoManager?.showToast(AppStrings.localized(segments.isEmpty ? "timer.toast.noneToStop" : "timer.toast.severalToStop"))
+            }
             return .handled
         case .newTask:
             guard presentationRouter.presentNewTask(

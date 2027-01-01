@@ -214,7 +214,17 @@ final class DayTimelineViewController: UIViewController,
             $0.trailing.equalTo(view.safeAreaLayoutGuide).inset(16)
             $0.top.equalTo(view.safeAreaLayoutGuide.snp.bottom)
         }
-        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (vc: Self, _) in vc.setNeedsUpdateProperties() }
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (vc: Self, _) in
+            // The hours have other places then. What was in the middle stays there.
+            guard let axis = vc.geometry?.axis else { return }
+            let time = axis.date(at: vc.layout.axisY(fromCollectionY: vc.shownRect.midY))
+            // The list would move twice if it had been below its new end.
+            vc.collectionView.contentOffset.y = 0
+            vc.rebuildSnapshot()
+            vc.view.layoutIfNeeded()
+            guard let y = vc.geometry?.axis.position(of: time) else { return }
+            vc.collectionView.contentOffset.y = vc.clampedOffsetY(vc.collectionView.contentOffset.y + vc.layout.collectionY(fromAxisY: y) - vc.shownRect.midY)
+        }
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -243,8 +253,7 @@ final class DayTimelineViewController: UIViewController,
     /// A phone that was turned shows other hours. Whoever looked at the current one goes on looking at it.
     override func viewWillTransition(to size: CGSize, with coordinator: any UIViewControllerTransitionCoordinator) {
         super.viewWillTransition(to: size, with: coordinator)
-        let shown = collectionView.bounds.inset(by: collectionView.adjustedContentInset)
-        guard let nowY = geometry?.nowLineY.map(layout.collectionY(fromAxisY:)), shown.minY ... shown.maxY ~= nowY,
+        guard let nowY = geometry?.nowLineY.map(layout.collectionY(fromAxisY:)), shownRect.minY ... shownRect.maxY ~= nowY,
               coordinator.targetTransform != .identity
         else { return }
         coordinator.animate(alongsideTransition: nil) { [weak self] _ in
@@ -258,6 +267,8 @@ final class DayTimelineViewController: UIViewController,
         if activeResize == nil { rebuildSnapshot() }
     }
 
+    private var shownRect: CGRect { collectionView.bounds.inset(by: collectionView.adjustedContentInset) }
+
     private func clampedOffsetY(_ y: CGFloat) -> CGFloat {
         let inset = collectionView.adjustedContentInset
         let maxY = max(-inset.top, collectionView.contentSize.height + inset.bottom - collectionView.bounds.height)
@@ -267,9 +278,8 @@ final class DayTimelineViewController: UIViewController,
     private func scrollToDefaultPositionIfNeeded() {
         guard needsInitialScroll, let g = geometry, collectionView.bounds.height > 0 else { return }
         needsInitialScroll = false
-        let shown = collectionView.bounds.inset(by: collectionView.adjustedContentInset).height
         let firstOwn = g.planPlacements.first { $0.fullInterval.start >= g.dayInterval.start }?.span ?? actualItems.first { $0.startedAt >= g.dayInterval.start }?.placement.span
-        let targetY: CGFloat = g.nowLineY.map { layout.collectionY(fromAxisY: $0) - shown / 2 }
+        let targetY: CGFloat = g.nowLineY.map { layout.collectionY(fromAxisY: $0) - shownRect.height / 2 }
             ?? firstOwn.map { layout.collectionY(fromAxisY: $0.lowerBound) - 24 }
             ?? (layout.collectionY(fromAxisY: g.axis.position(of: Calendar.current.date(bySettingHour: 8, minute: 0, second: 0, of: g.dayInterval.start)!)) - 20)
         collectionView.setContentOffset(CGPoint(x: 0, y: clampedOffsetY(targetY)), animated: false)

@@ -318,7 +318,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             bodyControl.largeContentTitle = running.title
             bodyControl.largeContentImage = UIImage(systemName: running.visual.symbolName)
 
-        case let .recentlyStopped(stopped):
+        case let .recentlyStopped(stopped, canResume):
             elapsedLabel.stop()
             iconView.configure(TaskVisualPresentation(iconName: stopped.iconName, colorHex: stopped.colorHex))
             iconView.hide(when: singleLine)
@@ -350,6 +350,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
                     label: String(format: AppStrings.localized("timerBar.resumeTitleFormat"), stopped.title)
                 )
             }
+            primaryButton.hide(when: isEditingNote == false && canResume == false)
             bodyControl.accessibilityLabel = stoppedTitle
             bodyControl.accessibilityValueBlock = nil
             bodyControl.accessibilityValue = AppStrings.localized("timerBar.stoppedNotePlaceholder")
@@ -404,6 +405,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
         config.image = UIImage(systemName: symbol)
         config.baseForegroundColor = tint
         primaryButton.configuration = config
+        primaryButton.hide(when: false)
         primaryButton.accessibilityLabel = label
         primaryButton.largeContentTitle = label
         primaryButton.largeContentImage = UIImage(systemName: symbol)
@@ -430,7 +432,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
         case let .running(running):
             guard let segment = store.activeSegments.first(where: { $0.id == running.segmentID }) else { return }
             context.toggleTimer(for: segment.taskID)
-        case let .recentlyStopped(stopped):
+        case let .recentlyStopped(stopped, _):
             if noted != nil {
                 finishNote()
             } else {
@@ -444,7 +446,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
     // MARK: - Inline Note Editing
 
     private func beginInlineEditing() {
-        guard noted == nil, case let .recentlyStopped(stopped) = currentMode else { return }
+        guard noted == nil, case let .recentlyStopped(stopped, _) = currentMode else { return }
         noted = (stopped.segmentID, stopped.note ?? "")
         noteField.text = stopped.note
         onWillBeginInlineEditing?()
@@ -489,7 +491,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
         scheduledRefresh?.cancel()
         scheduledRefresh = nil
 
-        let stoppedID: UUID? = if case let .recentlyStopped(stopped) = mode { stopped.segmentID } else { nil }
+        let stoppedID: UUID? = if case let .recentlyStopped(stopped, _) = mode { stopped.segmentID } else { nil }
         let isStoppedTimerGone = [store.recentlyStoppedTimer?.segmentID, noted?.recordID].contains { $0 != nil && $0 != stoppedID }
         let showsAge = if case let .idle(previous, phase) = mode { phase != nil || previous.note == nil } else { false }
         guard isStoppedTimerGone || showsAge else { return }

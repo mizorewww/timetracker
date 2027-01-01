@@ -78,17 +78,18 @@ extension TimeTrackerStore {
         return DateInterval(start: start, end: end)
     }
 
-    private func canResume(_ taskID: UUID) -> Bool {
+    func canResume(_ taskID: UUID) -> Bool {
         SwiftDataTimeTrackingRepository.canResume(
             taskID, running: Set(activeSegments.map(\.taskID)), trackable: trackableTaskIDs, recurrence: taskDomainStore.recurrence
         )
     }
 
-    /// The record of `recentlyStoppedTimer` as it is now, while it `canResume`.
+    /// The record of `recentlyStoppedTimer` as it is now, while it `canResume`. That of an earlier day still
+    /// takes its note, whatever became of today.
     var stoppedTimerRecord: PreviousTimer? {
         recentlyStoppedTimer
             .flatMap { ledgerDomainStore.segment(for: $0.segmentID) }
-            .flatMap { canResume($0.taskID) ? $0 : nil }
+            .flatMap { canResume($0.taskID) || latestTaskID(for: $0.taskID) != $0.taskID ? $0 : nil }
             .map { previousTimer(from: LedgerSegmentSnapshot($0)) }
     }
 

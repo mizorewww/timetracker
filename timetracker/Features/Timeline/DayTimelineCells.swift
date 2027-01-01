@@ -71,6 +71,8 @@ final class TimelinePlanBlockCell: UICollectionViewCell, TimelineScrollingBlock 
     private var conflictText: String?
     private var durationText: String?
     private var timeAttributes: [NSAttributedString.Key: Any] = [:]
+    private var notes: [NSAttributedString] = []
+    private var stepText: String?
     private var textTop: Constraint?
     private var checkboxTop: Constraint?
 
@@ -132,7 +134,7 @@ final class TimelinePlanBlockCell: UICollectionViewCell, TimelineScrollingBlock 
     }
 
     /// The title comes first, then when it begins, that it runs into another one, the notes, when it ends, and how long it
-    /// is. What does not fit goes from the end. The first line of the title and the beginning always stay. A block that
+    /// is. What does not fit goes from the end. The first line of the title always stays. A block that
     /// has the column for itself keeps its notes and both times.
     private func fitText(to size: CGSize) {
         guard size.width > 0, let titleFont = titleLabel.font, let timeFont = timeAttributes[.font] as? UIFont else { return }
@@ -147,24 +149,34 @@ final class TimelinePlanBlockCell: UICollectionViewCell, TimelineScrollingBlock 
             guard let text = fitting(texts, size.width) else { return [] }
             return more.flatMap { more in fitting([text + " · " + more] + (isNarrow ? [text + "\n" + more] : []), size.width) }.map { [($0, false)] } ?? []
         }
-        func alone(_ texts: [String]) -> [Time] { (fitting(texts, size.width - signWidth) ?? texts.last).map { [($0, sign != nil)] } ?? [] }
+        func alone(_ texts: [String]) -> [Time] { fitting(texts, size.width - signWidth).map { [($0, sign != nil)] } ?? [] }
         let options: [Time] = isNarrow
             ? (conflictText == nil ? times(rangeTexts, durationText) + alone(rangeTexts) : times(rangeTexts, conflictText) + times(startTexts, conflictText) + alone(rangeTexts)) + alone(startTexts)
             : times(rangeTexts, conflictText ?? durationText) + alone(rangeTexts)
+        // Smaller rather than cut off, or not at all.
+        let least: [Time] = (fitting(startTexts, size.width / metaLabel.minimumScaleFactor).map { [($0, false)] } ?? []) + [("", false)]
 
-        let hasNote = noteLabel.attributedText?.length ?? 0 > 0
+        // Each begins a line in a narrow block. Only the step goes on below, as a name does.
+        let notes = isNarrow ? notes.filter { ceil($0.size().width) <= size.width || $0.string == stepText } : notes
+        let separator = NSAttributedString(string: isNarrow ? "\n" : " · ", attributes: timeAttributes.merging([.foregroundColor: UIColor.secondaryLabel]) { $1 })
+        noteLabel.numberOfLines = isNarrow ? 0 : 1
+        noteLabel.attributedText = notes.reduce(into: NSMutableAttributedString()) { text, note in
+            if text.length > 0 { text.append(separator) }
+            text.append(note)
+        }
+        let hasNote = notes.isEmpty == false
         titleLabel.numberOfLines = isNarrow ? 4 : 2
         let titleLine = ceil(titleFont.lineHeight), room = CGSize(width: size.width, height: .greatestFiniteMagnitude)
         let lines = max(1, Int((titleLabel.sizeThatFits(room).height / titleLine).rounded()))
         let noteHeight = noteLabel.sizeThatFits(room).height + 1
-        func rows(_ time: Time) -> Int { time.text.components(separatedBy: "\n").count }
+        func rows(_ time: Time) -> Int { time.text.isEmpty ? 0 : time.text.components(separatedBy: "\n").count }
         func fits(_ time: Time, _ lines: Int, _ note: Bool) -> Bool {
             CGFloat(rows(time)) * ceil(timeFont.lineHeight) + 1 + CGFloat(lines) * titleLine + (note ? noteHeight : 0) <= size.height
         }
-        let notes = hasNote ? [true, false] : [false], titles = Array((1 ... lines).reversed())
-        let texts = isNarrow ? titles.flatMap { lines in notes.map { (lines, $0) } } : notes.flatMap { note in titles.map { ($0, note) } }
-        let best = texts.lazy.compactMap { text in options.first { fits($0, text.0, text.1) }.map { (time: $0, lines: text.0, note: text.1) } }.first
-        guard let shown = best ?? options.last.map({ (time: $0, lines: 1, note: false) }) else { return }
+        let withNotes = hasNote ? [true, false] : [false], titles = Array((1 ... lines).reversed())
+        let texts = isNarrow ? titles.flatMap { lines in withNotes.map { (lines, $0) } } : withNotes.flatMap { note in titles.map { ($0, note) } }
+        let best = texts.lazy.compactMap { text in (options + least).first { fits($0, text.0, text.1) }.map { (time: $0, lines: text.0, note: text.1) } }.first
+        let shown = best ?? (time: least[0], lines: 1, note: false)
         let time = NSMutableAttributedString(string: shown.time.text, attributes: timeAttributes)
         if shown.time.hasSign, let sign {
             time.insert(NSAttributedString(string: " ", attributes: timeAttributes), at: 0)
@@ -172,6 +184,7 @@ final class TimelinePlanBlockCell: UICollectionViewCell, TimelineScrollingBlock 
         }
         metaLabel.attributedText = time
         metaLabel.numberOfLines = rows(shown.time)
+        metaLabel.hide(when: shown.time.text.isEmpty)
         noteLabel.hide(when: shown.note == false)
         titleLabel.numberOfLines = shown.lines
         contentView.layoutIfNeeded()
@@ -245,20 +258,13 @@ final class TimelinePlanBlockCell: UICollectionViewCell, TimelineScrollingBlock 
         let titleStyle: UIFont.TextStyle = narrow ? .footnote : .subheadline
         titleLabel.attributedText = .strikethrough(p.title, completed: p.isCompleted && p.stepText == nil, font: Theme.font(titleStyle, weight: .semibold, compatibleWith: traitCollection), color: p.isCompleted ? .secondaryLabel : .label)
         let noteFont = Theme.font(style, compatibleWith: traitCollection)
-        let notes: [NSAttributedString] = [
+        stepText = p.stepText
+        notes = [
             item.isRunning ? NSAttributedString(string: AppStrings.running, attributes: [.font: Theme.font(style, weight: .semibold, compatibleWith: traitCollection), .foregroundColor: Theme.runningTime]) : nil,
             p.due.map { TimelineLinePresentation.Due.flagged($0.text, font: noteFont, color: $0.color) },
             // With a step of its own the day has only that step done, not the task.
             p.stepText.map { .strikethrough($0, completed: p.isCompleted, font: noteFont, color: .secondaryLabel) },
         ].compactMap(\.self)
-        let note = NSMutableAttributedString()
-        for (index, part) in notes.enumerated() {
-            if index > 0 { note.append(.strikethrough(narrow ? "\n" : " · ", completed: false, font: noteFont, color: .secondaryLabel)) }
-            note.append(part)
-        }
-        noteLabel.numberOfLines = max(1, narrow ? notes.count : 1)
-        noteLabel.attributedText = note
-        noteLabel.isHidden = note.length == 0
 
         capsuleView.snp.remakeConstraints {
             $0.leading.equalToSuperview().offset(Self.standardCapsuleX)

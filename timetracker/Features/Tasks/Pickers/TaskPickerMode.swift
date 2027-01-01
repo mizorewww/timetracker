@@ -49,19 +49,24 @@ extension TaskHierarchyPickerMode {
 
     func taskIDsOnPage(in store: TimeTrackerStore) -> Set<UUID> {
         guard case let .singleSelection(_, .pageLineTask(day, true)) = self else { return [] }
-        return Set(store.visiblePageLines(forDayKey: day).compactMap(\.taskID))
+        // A repeating task and its days are one.
+        let planned = Set(store.visiblePageLines(forDayKey: day).compactMap { $0.taskID.map(store.repeatingTaskID) })
+        return store.visibleTaskIDs.filter { planned.contains(store.repeatingTaskID(for: $0)) }
     }
 
-    /// The day that is planned, if it was skipped.
-    func plannedSkip(of taskID: UUID, in store: TimeTrackerStore) -> TaskOccurrenceSkip? {
-        guard case let .singleSelection(_, .pageLineTask(day, _)) = self else { return nil }
-        return store.skip(of: taskID, on: day)
+    /// The day that is planned or timed, if it was skipped. Choosing it offers to take that back.
+    func skip(of taskID: UUID, in store: TimeTrackerStore) -> TaskOccurrenceSkip? {
+        switch self {
+        case let .singleSelection(_, .pageLineTask(day, _)): store.skip(of: taskID, on: day)
+        case .timer: store.skip(of: taskID, on: TaskAttributeFormatter.todayDayKey())
+        default: nil
+        }
     }
 
     /// On the day that is planned, or else its latest one.
     func isSkipped(_ taskID: UUID, in store: TimeTrackerStore) -> Bool {
         guard case .singleSelection(_, .pageLineTask) = self else { return store.task(for: taskID).map(store.isSkipped) == true }
-        return plannedSkip(of: taskID, in: store) != nil
+        return skip(of: taskID, in: store) != nil
     }
 
     /// Why a task that is found cannot be chosen, in a few words: a second one would be made otherwise.

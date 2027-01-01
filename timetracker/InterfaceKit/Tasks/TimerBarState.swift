@@ -37,7 +37,7 @@ enum TimerBarMode: Equatable {
 
     case hidden
     case running(Running)
-    case recentlyStopped(PreviousTimer)
+    case recentlyStopped(PreviousTimer, canResume: Bool)
     /// With `phase` between two rounds of a focus.
     case idle(PreviousTimer, phase: Phase?)
 
@@ -46,7 +46,9 @@ enum TimerBarMode: Equatable {
         _ = store.analyticsRevision
         _ = store.taskReadModelRevision
         let activeSegments = store.activeSegments
-        if activeSegments.isEmpty, let record = store.stoppedTimerRecord { return .recentlyStopped(record) }
+        if activeSegments.isEmpty, let record = store.stoppedTimerRecord {
+            return .recentlyStopped(record, canResume: store.canResume(record.taskID))
+        }
         if let latest = activeSegments.current {
             let display = store.display(for: latest)
             let focusRun = store.focusRun(of: latest)

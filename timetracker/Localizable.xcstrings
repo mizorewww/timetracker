@@ -21726,6 +21726,52 @@
         }
       }
     },
+    "timer.toast.noneToStop": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No timer to stop"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有可以停止的计时"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "沒有可以停止的計時"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "timer.toast.severalToStop": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Several timers are running. Choose the one to stop"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有几件同时在计时，请选要停哪一件"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有幾件同時在計時，請選要停哪一件"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
     "timer.toast.startedAlongsideFormat": {
       "extractionState": "manual",
       "localizations": {
@@ -23520,6 +23566,29 @@
         }
       }
     },
+    "undo.task.completePartFormat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Complete the %2$@ part of “%1$@”"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完成“%1$@”的 %2$@ 这一段"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完成「%1$@」的 %2$@ 這一段"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
     "undo.task.createdFormat": {
       "extractionState": "manual",
       "localizations": {
@@ -23749,6 +23818,29 @@
           }
         }
       }
+    },
+    "undo.task.reopenPartFormat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reopen the %2$@ part of “%1$@”"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新打开“%1$@”的 %2$@ 这一段"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新打開「%1$@」的 %2$@ 這一段"
+          }
+        }
+      },
+      "extractionState": "manual"
     },
     "undo.task.skippedFormat": {
       "extractionState": "manual",

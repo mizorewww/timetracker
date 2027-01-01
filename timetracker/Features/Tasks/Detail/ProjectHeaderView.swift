@@ -59,7 +59,7 @@ final class ProjectHeaderView: UIView {
     private let symbolButton = PressableButton(type: .system)
     private let parentButton = UIButton(configuration: .plain())
     private let detailsLabel = UILabel()
-    private let planButton = UIButton(configuration: .plain())
+    private let planButton = UIButton(configuration: .bare)
     private let detailsStack = UIStackView()
     private let chipsView = TaskAttributeChipsView()
     private let timerContainer = UIView()

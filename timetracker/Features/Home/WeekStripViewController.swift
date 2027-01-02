@@ -72,6 +72,8 @@ final class WeekStripViewController: UIPageViewController, UIPageViewControllerD
         week.onSelectDay = { [weak self] in self?.onSelectDay?($0) }
         week.canDrop = { [weak self] in self?.canDrop?($0) ?? false }
         week.onDrop = { [weak self] in self?.onDrop?($0, $1) }
+        // At the edge the system would scroll the pages for a drag and leave them between two weeks.
+        week.onDragOver = { [weak self] isOver in self?.view.subviews.lazy.compactMap { $0 as? UIScrollView }.first?.isScrollEnabled = !isOver }
         return week
     }
 
@@ -104,6 +106,7 @@ private final class WeekViewController: UIViewController {
     var onSelectDay: ((Date) -> Void)?
     var canDrop: ((any UIDropSession) -> Bool)?
     var onDrop: ((any UIDropSession, Date) -> Void)?
+    var onDragOver: ((Bool) -> Void)?
     private var days: WeekStripViewController.Days
     private let dayViews = (0 ..< 7).map { _ in WeekDayView() }
 
@@ -154,6 +157,7 @@ private final class WeekViewController: UIViewController {
             }
             view.canDrop = { [weak self] in self?.canDrop?($0) ?? false }
             view.onDrop = { [weak self] in self?.onDrop?($0, day) }
+            view.onDragOver = { [weak self] in self?.onDragOver?($0) }
         }
     }
 }
@@ -161,6 +165,7 @@ private final class WeekViewController: UIViewController {
 private final class WeekDayView: UIControl, UIDropInteractionDelegate {
     var canDrop: ((any UIDropSession) -> Bool)?
     var onDrop: ((any UIDropSession) -> Void)?
+    var onDragOver: ((Bool) -> Void)?
 
     private let weekdayLabel = UILabel()
     private let circleView = CircleBadgeView()
@@ -216,14 +221,20 @@ private final class WeekDayView: UIControl, UIDropInteractionDelegate {
     func dropInteraction(_: UIDropInteraction, sessionDidEnter session: any UIDropSession) {
         backgroundColor = UIColor { .tintColor.withAlphaComponent($0.userInterfaceStyle == .dark ? 0.36 : 0.18) }
         TimelineDragPayload.hover(over: self, isInside: true, in: session)
+        onDragOver?(true)
     }
 
     func dropInteraction(_: UIDropInteraction, sessionDidExit session: any UIDropSession) {
         backgroundColor = nil
         TimelineDragPayload.hover(over: self, isInside: false, in: session)
+        onDragOver?(false)
     }
 
-    func dropInteraction(_: UIDropInteraction, sessionDidEnd _: any UIDropSession) { backgroundColor = nil }
+    func dropInteraction(_: UIDropInteraction, sessionDidEnd _: any UIDropSession) {
+        backgroundColor = nil
+        onDragOver?(false)
+    }
+
     func dropInteraction(_: UIDropInteraction, sessionDidUpdate _: any UIDropSession) -> UIDropProposal { .init(operation: .move) }
     func dropInteraction(_: UIDropInteraction, performDrop session: any UIDropSession) { onDrop?(session) }
 

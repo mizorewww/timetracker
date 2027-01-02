@@ -47,9 +47,13 @@ final class SheetNavigationController: UINavigationController, RoutedSheet {
     }
 
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
-        // Whatever is open on top of the sheet, its search included, goes first.
+        // Whatever is open on top of the sheet goes first, and so does what was typed into its search.
         if action == #selector(close) {
-            return presentedViewController == nil && topViewController?.presentedViewController == nil
+            guard let search = topViewController?.presentedViewController as? UISearchController else {
+                return presentedViewController == nil && topViewController?.presentedViewController == nil
+            }
+            let isTyped = search.searchBar.searchTextField.isFirstResponder && search.enteredText != ""
+            return isTyped == false && search.presentedViewController == nil
         }
         return super.canPerformAction(action, withSender: sender)
     }
@@ -61,7 +65,7 @@ final class SheetNavigationController: UINavigationController, RoutedSheet {
         if delegate?.presentationControllerShouldDismiss?(presentationController) == false {
             delegate?.presentationControllerDidAttemptToDismiss?(presentationController)
         } else {
-            dismiss(animated: true)
+            presentingViewController?.dismiss(animated: true)
         }
     }
 }

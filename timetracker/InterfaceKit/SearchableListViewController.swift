@@ -47,6 +47,11 @@ class SearchableListViewController: ListViewController, UISearchResultsUpdating 
         DispatchQueue.main.async { [search] in search.searchBar.becomeFirstResponder() }
     }
 
+    /// The arrow keys go on from the field into the rows, where Return is for the row.
+    func collectionView(_: UICollectionView, didUpdateFocusIn context: UICollectionViewFocusUpdateContext, with _: UIFocusAnimationCoordinator) {
+        if context.nextFocusedIndexPath != nil { search.searchBar.searchTextField.resignFirstResponder() }
+    }
+
     /// Find in the Edit menu.
     override func find(_: Any?) {
         search.searchBar.becomeFirstResponder()

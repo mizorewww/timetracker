@@ -121,7 +121,8 @@ final class PageTextView: GrowingTextView {
 
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
         guard isFirstResponder == false, hasLinks || isPointedAt else { return super.point(inside: point, with: event) }
-        if hasLinks == false { return contains(point, from: beginningOfDocument, to: endOfDocument) }
+        // The menu is that of the row.
+        if hasLinks == false { return event?.buttonMask.contains(.secondary) != true && contains(point, from: beginningOfDocument, to: endOfDocument) }
         var isOnLink = false
         attributedText.enumerateAttribute(.link, in: NSRange(location: 0, length: attributedText.length)) { link, range, stop in
             guard link != nil,

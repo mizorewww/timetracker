@@ -622,7 +622,8 @@ class PageEditorViewController: ListViewController {
     /// character composed, so undoing half-way drops those and not the step before.
     private func beginTypingStep(_ text: String, for id: UUID) {
         guard let idx = lines.firstIndex(where: { $0.id == id }) else { return }
-        let isDeleting = text.utf16.count < lines[idx].text.utf16.count
+        // The word that an input method puts in place of its letters is shorter than those.
+        let isDeleting = typing?.isComposing != true && text.utf16.count < lines[idx].text.utf16.count
         let isComposing = textView(for: id)?.markedTextRange != nil
         let goesOn = typing.map { typing in
             typing.lineID == id && !typing.steps.isEmpty && (

@@ -89,6 +89,8 @@ final class PageNavigationController: UINavigationController, UINavigationContro
     /// Runs once a pop has finished; a swipe back that was cancelled ends with
     /// the detail still in the stack.
     func navigationController(_: UINavigationController, didShow _: UIViewController, animated _: Bool) {
+        // The timer bar stands on what this page scrolls.
+        splitViewController?.setNeedsUpdateProperties()
         let shown = details.prefix { viewControllers.contains($0.page) }
         guard shown.count < details.count else { return }
         details = Array(shown)

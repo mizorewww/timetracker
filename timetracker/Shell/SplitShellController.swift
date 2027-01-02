@@ -20,6 +20,7 @@ final class SplitShellController: UISplitViewController, PageShell {
         return view
     }()
 
+    private let edgeInteraction = UIScrollEdgeElementContainerInteraction()
     private var barCenterXConstraint: NSLayoutConstraint?
     private var barWidthConstraint: NSLayoutConstraint?
     private var restingBottomConstraint: NSLayoutConstraint?
@@ -54,6 +55,9 @@ final class SplitShellController: UISplitViewController, PageShell {
         view.keyboardLayoutGuide.usesBottomSafeArea = false
         glassContainer.translatesAutoresizingMaskIntoConstraints = false
         glassContainer.contentView.addSubview(timerBar)
+        // What scrolls below it fades, or its text would be mixed up with that of the bar.
+        edgeInteraction.edge = .bottom
+        glassContainer.addInteraction(edgeInteraction)
         timerBar.snp.makeConstraints { $0.edges.equalToSuperview() }
         view.addSubview(glassContainer)
 
@@ -88,7 +92,8 @@ final class SplitShellController: UISplitViewController, PageShell {
     override func updateProperties() {
         super.updateProperties()
         let shouldShow = timerBar.refresh()
-        glassContainer.isHidden = shouldShow == false
+        // The actions for what is selected stand there.
+        glassContainer.isHidden = shouldShow == false || shownNavigation?.isToolbarHidden == false
         updateFloatingBarGeometry()
     }
 
@@ -104,8 +109,11 @@ final class SplitShellController: UISplitViewController, PageShell {
         clearSecondaryBottomInset()
         page.navigationBar.prefersLargeTitles = false
         setViewController(page, for: .secondary)
+        setNeedsUpdateProperties()
         updateFloatingBarGeometry()
     }
+
+    private var shownNavigation: UINavigationController? { viewController(for: .secondary) as? UINavigationController }
 
     // MARK: - Floating Bar Layout
 
@@ -130,7 +138,9 @@ final class SplitShellController: UISplitViewController, PageShell {
 
     private func updateFloatingBarGeometry() {
         guard let secondary = viewController(for: .secondary) else { return }
-        let secondaryFrame = secondary.viewIfLoaded.map {
+        edgeInteraction.scrollView = shownNavigation?.topViewController?.contentScrollView(for: .bottom)
+        let area = shownNavigation?.topViewController.flatMap { ($0 as? HomeViewController)?.timerBarArea }
+        let secondaryFrame = (area ?? secondary.viewIfLoaded).map {
             $0.convert($0.safeAreaLayoutGuide.layoutFrame, to: view)
         } ?? view.bounds
         let availableWidth = max(0, secondaryFrame.width - Self.horizontalInset * 2)

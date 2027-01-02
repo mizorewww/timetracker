@@ -154,7 +154,7 @@ final class TimelinePlanBlockCell: UICollectionViewCell, TimelineScrollingBlock 
             ? (conflictText == nil ? times(rangeTexts, durationText) + alone(rangeTexts) : times(rangeTexts, conflictText) + times(startTexts, conflictText) + alone(rangeTexts)) + alone(startTexts)
             : times(rangeTexts, conflictText ?? durationText) + alone(rangeTexts)
         // Smaller rather than cut off, or not at all.
-        let least: [Time] = (fitting(startTexts, size.width / metaLabel.minimumScaleFactor).map { [($0, false)] } ?? []) + [("", false)]
+        let least: [Time] = (fitting(startTexts, size.width / metaLabel.minimumScaleFactor - signWidth).map { [($0, sign != nil)] } ?? []) + [("", false)]
 
         // Each begins a line in a narrow block. Only the step goes on below, as a name does.
         let notes = isNarrow ? notes.filter { ceil($0.size().width) <= size.width || $0.string == stepText } : notes

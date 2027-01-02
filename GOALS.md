@@ -38,10 +38,10 @@
 |---|---|---|---|
 |1|删掉 App 里的 AI|不适用|已完成|
 |2|tt 能读写整个数据库|不适用|已完成|
-|3|今天是一页日记|NotePlan 的日期页，Superlist 的手机输入|手机已验收，Mac 待实点|
-|4|项目像 Superlist|Superlist，日期概念看 Things|手机已验收，Mac 待实点|
-|5|排时间像 Structured|Structured|手机已验收，Mac 待实点|
-|6|低摩擦记录，手表会学|Timery、Timelines|手机已验收，Mac 待实点|
+|3|今天是一页日记|NotePlan 的日期页，Superlist 的手机输入|已完成|
+|4|项目像 Superlist|Superlist，日期概念看 Things|已完成|
+|5|排时间像 Structured|Structured|已完成|
+|6|低摩擦记录，手表会学|Timery、Timelines|已完成|
 |7|电脑上的 Agent 技能|不适用|已完成|
 
 ### 1 · 删掉 App 里的 AI

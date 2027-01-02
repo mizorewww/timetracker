@@ -4,14 +4,10 @@ import UIKit
 final class ManualTimeViewController: LedgerEditorViewController {
     private let initialDraft: ManualTimeDraft
     private var draft: ManualTimeDraft
-    /// What the start keeps when it moves, in whole minutes as the start is then. The end may be nearer, since nothing ends in the future.
-    private var duration: TimeInterval
 
     init(context: SceneContext, draft: ManualTimeDraft, edited: ManualTimeDraft? = nil) {
         initialDraft = draft
-        let draft = edited ?? draft
-        self.draft = draft
-        duration = draft.endedAt.timeIntervalSince(draft.startedAt)
+        self.draft = edited ?? draft
         super.init(context: context)
         title = AppStrings.addTime
     }
@@ -44,24 +40,14 @@ final class ManualTimeViewController: LedgerEditorViewController {
         }
     }
 
-    private func moveStart(to start: Date) {
-        draft.startedAt = start
-        draft.endedAt = max(start, min(start.addingTimeInterval((duration / 60).rounded(.up) * 60), now))
-    }
-
-    private func moveEnd(to end: Date) {
-        draft.endedAt = end
-        duration = max(0, end.timeIntervalSince(draft.startedAt))
-    }
-
     override func makeSections() -> [ListSection] {
         [
             ListSection(id: "assignment", header: AppStrings.localized("segment.assignment"), rows: [
                 taskRow(selectedTaskID: draft.taskID) { [weak self] in self?.draft.taskID = $0 },
             ] + (taskProblem.map { [.message(id: "taskProblem", text: $0)] } ?? [])),
             ListSection(id: "time", header: AppStrings.localized("segment.time"), rows: [
-                dateRow("segment.start", draft.startedAt) { [weak self] in self?.moveStart(to: $0) },
-                dateRow("segment.end", draft.endedAt) { [weak self] in self?.moveEnd(to: $0) },
+                dateRow("segment.start", draft.startedAt) { [weak self] in self?.draft.startedAt = $0 },
+                dateRow("segment.end", draft.endedAt) { [weak self] in self?.draft.endedAt = $0 },
                 durationRow(from: draft.startedAt, to: draft.endedAt),
             ] + timeProblemRows(from: draft.startedAt, to: draft.endedAt)
                 + overlapRows(from: draft.startedAt, to: draft.endedAt)),

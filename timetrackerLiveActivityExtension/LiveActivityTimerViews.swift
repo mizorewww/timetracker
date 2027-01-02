@@ -241,6 +241,24 @@ struct LiveActivityFooter: View {
     }
 }
 
+/// It takes some seconds to be drawn again, and from a tap
+/// until then the system lets what shows the old state pulse.
+struct SurfaceActionButton<Intent: AppIntent, Label: View>: View {
+    let intent: Intent
+    @ViewBuilder let label: () -> Label
+
+    var body: some View {
+        // What pulses cannot be tapped itself.
+        label()
+            .invalidatableContent()
+            .accessibilityHidden(true)
+            .overlay {
+                Button(intent: intent) { Color.clear.contentShape(Rectangle()) }
+                    .buttonStyle(.plain)
+            }
+    }
+}
+
 struct LiveActivityActionButton<Intent: AppIntent>: View {
     let title: String
     let systemImage: String

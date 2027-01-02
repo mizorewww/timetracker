@@ -100,24 +100,6 @@ struct InertButton<Label: View>: View {
     }
 }
 
-/// The button of the widget and the Live Activity. They take some seconds to be drawn again, and from a tap
-/// until then the system lets what shows the old state pulse.
-struct SurfaceActionButton<Intent: AppIntent, Label: View>: View {
-    let intent: Intent
-    @ViewBuilder let label: () -> Label
-
-    var body: some View {
-        // What pulses cannot be tapped itself.
-        label()
-            .invalidatableContent()
-            .accessibilityHidden(true)
-            .overlay {
-                Button(intent: intent) { Color.clear.contentShape(Rectangle()) }
-                    .buttonStyle(.plain)
-            }
-    }
-}
-
 nonisolated enum ElapsedClockFormatter {
     static func padded(_ seconds: Int) -> String {
         let safeSeconds = max(0, seconds)

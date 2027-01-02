@@ -102,7 +102,7 @@ private struct WidgetTaskButton<Label: View>: View {
         let frame = snapshot.frame(at: date)
         let task = snapshot.recentTasks.first { $0.taskID == frame?.taskIDs.dropFirst(index).first }
         if let task, frame?.starts(index) != nil, snapshot.isSettled(at: date, { $0.starts(index) }) {
-            SurfaceActionButton(intent: WidgetStartTimerIntent(taskID: task.taskID.uuidString)) { label(task) }
+            WidgetActionButton(intent: WidgetStartTimerIntent(taskID: task.taskID.uuidString)) { label(task) }
                 .accessibilityLabel(Text(String.localizedStringWithFormat(localized("widget.action.startTaskFormat"), task.title)))
         } else if let task {
             InertButton { label(task).opacity(0.5) }
@@ -191,7 +191,7 @@ private struct WidgetTimers: View {
                     .accessibilityLabel(TimersText.focusFinished))
             }
         } else if canStop {
-            SurfaceActionButton(intent: WidgetStopTimerIntent(segmentID: slot.id.uuidString)) { stopIcon }
+            WidgetActionButton(intent: WidgetStopTimerIntent(segmentID: slot.id.uuidString)) { stopIcon }
                 .accessibilityLabel(Text(localized("widget.action.stop")))
         } else {
             InertButton { stopIcon.opacity(0.35) }
@@ -233,6 +233,27 @@ private struct WidgetTimers: View {
                 : Text("\(TimersText.focus) \(Text(focusFrom: slot.timer.startedAt, to: endsAt, at: date))")
         } else {
             Text(slot.timer.startedAt, style: .timer)
+        }
+    }
+}
+
+/// The widget takes some seconds to be drawn again. Only a toggle looks different at once.
+private struct WidgetActionButton<Intent: AppIntent, Label: View>: View {
+    let intent: Intent
+    @ViewBuilder let label: () -> Label
+
+    var body: some View {
+        Toggle(isOn: false, intent: intent, label: label)
+            .toggleStyle(Style())
+            .accessibilityRemoveTraits(.isToggle)
+            .accessibilityAddTraits(.isButton)
+    }
+
+    private struct Style: ToggleStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label
+                .contentShape(Rectangle())
+                .opacity(configuration.isOn ? 0.4 : 1)
         }
     }
 }

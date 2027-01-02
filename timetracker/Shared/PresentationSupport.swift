@@ -100,44 +100,21 @@ struct InertButton<Label: View>: View {
     }
 }
 
-/// The system takes some seconds to draw a surface again. Only a toggle looks different at once.
+/// The button of the widget and the Live Activity. They take some seconds to be drawn again, and from a tap
+/// until then the system lets what shows the old state pulse.
 struct SurfaceActionButton<Intent: AppIntent, Label: View>: View {
     let intent: Intent
-    @ViewBuilder let label: (_ isPressed: Bool) -> Label
+    @ViewBuilder let label: () -> Label
 
     var body: some View {
-        Toggle(isOn: false, intent: intent) {}
-            .toggleStyle(Style(label: label))
-            .accessibilityRemoveTraits(.isToggle)
-            .accessibilityAddTraits(.isButton)
-    }
-
-    private struct Style: ToggleStyle {
-        let label: (Bool) -> Label
-
-        func makeBody(configuration: Configuration) -> some View {
-            label(configuration.isOn)
-        }
-    }
-}
-
-/// Circular red stop button of Watch Smart Stack Live Activities.
-struct CircularStopButton<Intent: AppIntent>: View {
-    let intent: Intent
-    let accessibilityLabel: String
-
-    var body: some View {
-        Button(intent: intent) {
-            Image(systemName: "stop.fill")
-                .font(.subheadline.weight(.bold))
-                .frame(width: 20, height: 20)
-        }
-        .buttonStyle(.borderedProminent)
-        .tint(.red)
-        .buttonBorderShape(.circle)
-        .frame(minWidth: 44, minHeight: 44)
-        .contentShape(Rectangle())
-        .accessibilityLabel(Text(accessibilityLabel))
+        // What pulses cannot be tapped itself.
+        label()
+            .invalidatableContent()
+            .accessibilityHidden(true)
+            .overlay {
+                Button(intent: intent) { Color.clear.contentShape(Rectangle()) }
+                    .buttonStyle(.plain)
+            }
     }
 }
 

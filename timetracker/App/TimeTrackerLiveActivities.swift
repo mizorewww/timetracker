@@ -16,8 +16,8 @@ nonisolated enum LiveActivityStatus: Equatable, Sendable {
 }
 
 /// Keeps one Live Activity as long as anything is timed, showing the primary
-/// running timer. Once the last one was stopped it is over: the system takes it off the
-/// Dynamic Island at once, but leaves it on the Lock Screen for as long as asked.
+/// running timer. A while after the last one was stopped it is over: the system takes it off
+/// the Dynamic Island at once, but leaves it on the Lock Screen for as long as asked.
 /// Projections are applied one at a time; only the newest pending one runs.
 @MainActor
 @Observable
@@ -106,11 +106,13 @@ final class LiveActivityCoordinator {
         guard case let .active(timer) = projection else {
             var stopped: LiveActivityTimer?
             if case let .stopped(timer) = projection { stopped = timer }
+            let content = stopped.map { ActivityContent(state: $0, staleDate: $0.redrawsAt) }
             for activity in activities {
-                await activity.end(
-                    stopped.map { ActivityContent(state: $0, staleDate: nil) },
-                    dismissalPolicy: stopped?.board.map { .after($0.undoEndsAt) } ?? .immediate
-                )
+                if let content, let endsAt = projection.endsAt, Date() < endsAt {
+                    await activity.update(content)
+                } else {
+                    await activity.end(content, dismissalPolicy: stopped?.board.map { .after($0.undoEndsAt) } ?? .immediate)
+                }
             }
             shown = nil
             status = authorizationInfo.areActivitiesEnabled ? .ready : .denied
@@ -118,12 +120,6 @@ final class LiveActivityCoordinator {
         }
 
         let running = activities.filter { [.pending, .active, .stale].contains($0.activityState) }
-        // One that the system ended stays on the Lock Screen for hours.
-        for activity in activities
-            where activity.activityState == .ended && activity.content.state.segmentID != timer.segmentID
-        {
-            await activity.end(nil, dismissalPolicy: .immediate)
-        }
         // One that is young enough goes on with the next timer: a new one takes seconds to appear.
         var current = running.first { $0.content.state.segmentID == timer.segmentID }
             ?? running.first { $0.attributes.requestedAt.addingTimeInterval(Self.maximumActivityDuration / 2) > Date() }
@@ -155,6 +151,8 @@ final class LiveActivityCoordinator {
                 current = try Activity.request(
                     attributes: TimeTrackingActivityAttributes(requestedAt: Date()), content: content, pushType: nil
                 )
+                // It takes some seconds to appear, and the one that is over stays until then.
+                if activities.contains(where: { $0.activityState == .ended }) { try? await Task.sleep(for: .seconds(5)) }
             } catch {
                 Self.logger.error(
                     "Failed to start Live Activity: \(String(describing: error), privacy: .public)"

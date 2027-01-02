@@ -10,10 +10,14 @@ struct WidgetStartTimerIntent: LiveActivityIntent {
     @Parameter(title: "Task ID")
     var taskID: String
 
+    @Parameter(title: "Held Until")
+    var heldUntil: Date?
+
     init() {}
 
-    init(taskID: String) {
-        self.taskID = taskID
+    init(taskID: UUID, heldUntil: Date) {
+        self.taskID = taskID.uuidString
+        self.heldUntil = heldUntil
     }
 
     func perform() async throws -> some IntentResult {
@@ -29,10 +33,14 @@ struct WidgetStopTimerIntent: LiveActivityIntent {
     @Parameter(title: "Segment ID")
     var segmentID: String
 
+    @Parameter(title: "Held Until")
+    var heldUntil: Date?
+
     init() {}
 
-    init(segmentID: String) {
-        self.segmentID = segmentID
+    init(segmentID: UUID, heldUntil: Date) {
+        self.segmentID = segmentID.uuidString
+        self.heldUntil = heldUntil
     }
 
     func perform() async throws -> some IntentResult {
@@ -51,9 +59,13 @@ struct LiveActivityUndoTimerIntent: LiveActivityIntent {
     @Parameter(title: "Change Kind")
     var changeKind: String
 
+    @Parameter(title: "Held Until")
+    var heldUntil: Date?
+
     init() {}
 
-    init(undo: TimerUndo) {
+    init(undo: TimerUndo, heldUntil: Date) {
+        self.heldUntil = heldUntil
         segmentID = undo.segmentID.uuidString
         changeKind = undo.kind.rawValue
     }

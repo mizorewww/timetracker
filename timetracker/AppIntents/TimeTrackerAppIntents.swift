@@ -118,15 +118,15 @@ struct WidgetStartTimerIntent: LiveActivityIntent {
     @Parameter(title: "Task ID")
     var taskID: String
 
+    @Parameter(title: "Held Until")
+    var heldUntil: Date?
+
     @MainActor
     func perform() async throws -> some IntentResult {
         guard let uuid = UUID(uuidString: taskID) else {
             throw SystemActionCommandError.taskNotFound
         }
-        let outcome = try StoreScopedTimerCommandCoordinator(
-            session: StoreMutationSession(container: SystemActionContextProvider.container)
-        ).start(taskID: uuid, source: .widget)
-        await SystemActionEffects.applyAndShow(events: outcome.events)
+        try await SystemActionEffects.tap(heldUntil: heldUntil) { try $0.start(taskID: uuid, source: .widget) }
         return .result()
     }
 }
@@ -140,15 +140,15 @@ struct WidgetStopTimerIntent: LiveActivityIntent {
     @Parameter(title: "Segment ID")
     var segmentID: String
 
+    @Parameter(title: "Held Until")
+    var heldUntil: Date?
+
     @MainActor
     func perform() async throws -> some IntentResult {
         guard let uuid = UUID(uuidString: segmentID) else {
             throw SystemActionCommandError.taskNotFound
         }
-        let outcome = try StoreScopedTimerCommandCoordinator(
-            session: StoreMutationSession(container: SystemActionContextProvider.container)
-        ).stop(segmentID: uuid)
-        await SystemActionEffects.applyAndShow(events: outcome.events)
+        try await SystemActionEffects.tap(heldUntil: heldUntil) { try $0.stop(segmentID: uuid) }
         return .result()
     }
 }
@@ -165,6 +165,9 @@ struct LiveActivityUndoTimerIntent: LiveActivityIntent {
     @Parameter(title: "Change Kind")
     var changeKind: String
 
+    @Parameter(title: "Held Until")
+    var heldUntil: Date?
+
     @MainActor
     func perform() async throws -> some IntentResult {
         guard let uuid = UUID(uuidString: segmentID),
@@ -177,11 +180,7 @@ struct LiveActivityUndoTimerIntent: LiveActivityIntent {
         case .stop: .stop(segmentID: uuid)
         }
         // The system takes about a minute longer than asked to take the button away. Until then it works.
-        let outcome = try StoreScopedTimerCommandCoordinator(
-            session: StoreMutationSession(container: SystemActionContextProvider.container)
-        ).undo(change, within: TimerGoBackPolicy.lateUndoWindow)
-        // Force an update even on a no-op so an Undo button for an older change clears at once.
-        await SystemActionEffects.applyAndShow(events: outcome.events, forcedSinks: [.widget, .liveActivity])
+        try await SystemActionEffects.tap(heldUntil: heldUntil) { try $0.undo(change, within: TimerGoBackPolicy.lateUndoWindow) }
         return .result()
     }
 }

@@ -24,6 +24,18 @@ enum SystemActionEffects {
         apply(events: events, forcedSinks: forcedSinks)
         await CommittedMutationSystemProjectionScheduler.shared.waitForSurfaces()
     }
+
+    /// For a button of the widget or the Live Activity: nothing while its place is held. They are always
+    /// drawn again, or the button would go on looking tapped.
+    static func tap(
+        heldUntil: Date?, _ command: (StoreScopedTimerCommandCoordinator) throws -> LedgerCommandResult
+    ) async throws {
+        let isHeld = heldUntil.map { Date() < $0 } ?? false
+        let events = try isHeld ? [] : command(StoreScopedTimerCommandCoordinator(
+            session: StoreMutationSession(container: SystemActionContextProvider.container)
+        )).events
+        await applyAndShow(events: events, forcedSinks: [.widget, .liveActivity])
+    }
 }
 
 enum SystemActionCommandError: LocalizedError, Equatable {

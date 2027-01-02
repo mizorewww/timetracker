@@ -9,19 +9,20 @@ struct SmallWidgetContent: View {
     let date: Date
 
     var body: some View {
-        VStack(spacing: 0) {
+        VStack(spacing: WidgetTimers.spacing) {
             if let frame = snapshot.frame(at: date), frame.isIdle, frame.taskIDs.isEmpty == false {
-                ForEach(0 ..< WidgetFrame.taskCount, id: \.self) { index in
+                // As far apart as the timers: here nothing takes back a wrong start.
+                ForEach(0 ..< TimerSlot.count, id: \.self) { index in
                     WidgetTaskButton(snapshot: snapshot, index: index, date: date) { task in
                         WidgetStartLabel(task: task)
                     }
-                    .padding(.trailing, WidgetTimers.stopWidth + 6)
-                    .background { WidgetBlank() }
                 }
+                .padding(.trailing, WidgetTimers.stopWidth)
             } else {
                 WidgetTimers(snapshot: snapshot, date: date, isAlone: true)
             }
         }
+        .background { WidgetBlank() }
         .padding(.horizontal, margins.leading)
         .padding(.vertical, 10)
     }
@@ -101,10 +102,8 @@ private struct WidgetTaskButton<Label: View>: View {
         let frame = snapshot.frame(at: date)
         let task = snapshot.recentTasks.first { $0.taskID == frame?.taskIDs.dropFirst(index).first }
         if let task, frame?.starts(index) != nil, snapshot.isSettled(at: date, { $0.starts(index) }) {
-            SurfaceActionButton(intent: WidgetStartTimerIntent(taskID: task.taskID.uuidString)) { isPressed in
-                label(task).contentShape(Rectangle()).opacity(isPressed ? 0.4 : 1)
-            }
-            .accessibilityLabel(Text(String.localizedStringWithFormat(localized("widget.action.startTaskFormat"), task.title)))
+            SurfaceActionButton(intent: WidgetStartTimerIntent(taskID: task.taskID.uuidString)) { label(task) }
+                .accessibilityLabel(Text(String.localizedStringWithFormat(localized("widget.action.startTaskFormat"), task.title)))
         } else if let task {
             InertButton { label(task).opacity(0.5) }
         } else {
@@ -116,6 +115,8 @@ private struct WidgetTaskButton<Label: View>: View {
 /// The timers that run, each with its Stop.
 private struct WidgetTimers: View {
     static let stopWidth: CGFloat = 44
+    /// Each has half the height, and the space between them does nothing, so that a finger that misses one does not hit the other.
+    static let spacing: CGFloat = 16
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let snapshot: WidgetSnapshot
     let date: Date
@@ -124,16 +125,13 @@ private struct WidgetTimers: View {
 
     var body: some View {
         let frame = snapshot.frame(at: date)
-        let rows = (frame?.rows ?? []).map {
-            $0.flatMap { $0.isUndone || ($0.stoppedAt ?? .distantFuture) <= date.addingTimeInterval(-TimerSlot.hold) ? nil : $0 }
-        }
+        let rows = frame?.shownRows(at: date) ?? []
         let hiddenCount = snapshot.activeTimers.count - rows.indices.count { frame?.stops($0) != nil }
-        // Each has half the height, and the space between them does nothing, so that a finger that misses one does not stop the other.
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: Self.spacing) {
             ForEach(rows.indices, id: \.self) { index in
                 Group {
                     if let slot = rows[index] {
-                        row(slot, canStop: snapshot.isSettled(at: date) { $0.stops(index) })
+                        row(slot, canStop: snapshot.isSettled(at: date) { $0.stops(index) ?? $0.shownRows(at: date)[index]?.id })
                     } else if index == 0, rows.allSatisfy({ $0 == nil }) {
                         Label(localized("widget.empty.title"), systemImage: "timer")
                             .font(.caption.weight(.medium))
@@ -158,11 +156,11 @@ private struct WidgetTimers: View {
     }
 
     private func row(_ slot: TimerSlot, canStop: Bool) -> some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 0) {
             HStack(spacing: 6) {
                 WidgetTaskBar(colorHex: slot.timer.colorHex)
                 VStack(alignment: .leading, spacing: 1) {
-                    WidgetTitle(title: slot.timer.title)
+                    WidgetTitle(title: slot.timer.title, lineLimit: 3)
                         .foregroundStyle(slot.stoppedAt == nil ? .primary : .secondary)
                     elapsed(slot)
                         .font(.caption.monospacedDigit())
@@ -193,10 +191,8 @@ private struct WidgetTimers: View {
                     .accessibilityLabel(TimersText.focusFinished))
             }
         } else if canStop {
-            SurfaceActionButton(intent: WidgetStopTimerIntent(segmentID: slot.id.uuidString)) { isPressed in
-                if isPressed { stoppedLabel } else { stopIcon }
-            }
-            .accessibilityLabel(Text(localized("widget.action.stop")))
+            SurfaceActionButton(intent: WidgetStopTimerIntent(segmentID: slot.id.uuidString)) { stopIcon }
+                .accessibilityLabel(Text(localized("widget.action.stop")))
         } else {
             InertButton { stopIcon.opacity(0.35) }
         }
@@ -251,12 +247,13 @@ private struct WidgetBlank: View {
 private struct WidgetTitle: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let title: String
+    var lineLimit = 2
 
     var body: some View {
         Text(title)
             .font(.caption.weight(.semibold))
-            .lineLimit(2)
-            .minimumScaleFactor(dynamicTypeSize.isAccessibilitySize ? 0.6 : 0.8)
+            .lineLimit(lineLimit)
+            .minimumScaleFactor(dynamicTypeSize.isAccessibilitySize ? 0.6 : 0.9)
             .privacySensitive()
     }
 }

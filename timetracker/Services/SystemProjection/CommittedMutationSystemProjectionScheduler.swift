@@ -58,8 +58,8 @@ final class CommittedMutationSystemProjectionScheduler {
     /// The newest one that each sink has yet to publish.
     private var pending: [CommittedMutationSystemProjectionSink: CommittedMutationSystemProjectionMaterialization] = [:]
     private var publishing: [CommittedMutationSystemProjectionSink: Task<Void, Never>] = [:]
-    /// When more can be tapped in the Live Activity.
-    private var settlesAt: Date?
+    /// When the Live Activity of a timer that was stopped is over.
+    private var liveActivityEndsAt: Date?
     private var awake: Task<Void, Never>?
     /// The next one begins before this one ends, or the app would stop in between.
     private var background = UIBackgroundTaskIdentifier.invalid {
@@ -91,7 +91,7 @@ final class CommittedMutationSystemProjectionScheduler {
         background = UIApplication.shared.beginBackgroundTask { self.sleep() }
         awake = Task {
             await waitForSurfaces(atMost: .seconds(10))
-            await settle()
+            await endLiveActivity()
             if Task.isCancelled == false { sleep() }
         }
     }
@@ -101,10 +101,9 @@ final class CommittedMutationSystemProjectionScheduler {
         background = .invalid
     }
 
-    /// The Live Activity is drawn again only by the app, or by the system two minutes later.
-    private func settle() async {
-        guard let settlesAt, settlesAt > Date() else { return }
-        try? await Task.sleep(for: .seconds(settlesAt.timeIntervalSinceNow))
+    private func endLiveActivity() async {
+        guard let liveActivityEndsAt, liveActivityEndsAt > Date() else { return }
+        try? await Task.sleep(for: .seconds(liveActivityEndsAt.timeIntervalSinceNow))
         if Task.isCancelled == false { enqueue(events: [], forcedSinks: [.liveActivity]) }
     }
 
@@ -149,7 +148,7 @@ final class CommittedMutationSystemProjectionScheduler {
             )
             return
         }
-        settlesAt = materialization.widgetSnapshot.board.settlesAt
+        liveActivityEndsAt = materialization.liveActivity.endsAt
         for sink in CommittedMutationSystemProjectionSink.allCases
             where sinks.contains(sink)
         {

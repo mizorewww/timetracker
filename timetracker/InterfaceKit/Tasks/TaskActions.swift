@@ -340,7 +340,10 @@ struct TaskActions {
             target.displayTask.title
         )
         context.registerUndo(name: actionName, message: message) {
-            try $0.setQuickStartTaskIDs(previousIDs)
+            // Others may have been pinned or taken away since.
+            var ids = $0.quickStartTaskIDs.filter { $0 != taskID }
+            if let index = previousIDs.firstIndex(of: taskID) { ids.insert(taskID, at: min(index, ids.count)) }
+            try $0.setQuickStartTaskIDs(ids)
             return true
         }
     }

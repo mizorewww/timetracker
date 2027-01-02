@@ -79,6 +79,7 @@ final class PageLineView: UIView {
         let tap = UITapGestureRecognizer(target: self, action: #selector(handleTap(_:)))
         tap.delegate = self
         addGestureRecognizer(tap)
+        addGestureRecognizer(UIHoverGestureRecognizer(target: self, action: #selector(handleHover(_:))))
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (v: Self, _) in v.updateForContentSize() }
         updateForContentSize()
     }
@@ -230,6 +231,10 @@ final class PageLineView: UIView {
         updateForContentSize()
     }
 
+    @objc private func handleHover(_ gesture: UIHoverGestureRecognizer) {
+        textView.isPointedAt = !isSelecting && [.began, .changed].contains(gesture.state)
+    }
+
     @objc private func handleTap(_ gesture: UITapGestureRecognizer) {
         let point = gesture.location(in: textView)
         if textView.isFirstResponder {
@@ -288,6 +293,7 @@ final class PageLineView: UIView {
         textView.onReturn = { [weak self] r in if let id = self?.lineID { self?.editor?.didReturn(on: id, range: r) } }
         textView.onPasteLines = { [weak self] p, r in if let id = self?.lineID { self?.editor?.didPaste(p, into: id, range: r) } }
         textView.onBackspaceAtStart = { [weak self] in if let id = self?.lineID { self?.editor?.didBackspaceAtStart(on: id) } }
+        textView.onLeave = { [weak self] d, x in if let id = self?.lineID { self?.editor?.didLeave(id, isDown: d, x: x) } }
         textView.onEndEditing = { [weak self] in if let id = self?.lineID { self?.editor?.didEndEditing(id) } }
 
         nextActionsRow.spacing = 16

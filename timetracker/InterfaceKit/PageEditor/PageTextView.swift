@@ -16,6 +16,10 @@ final class PageTextView: GrowingTextView {
     var onBackspaceAtStart: (() -> Void)?
     var onIndent: (() -> Void)?
     var onOutdent: (() -> Void)?
+    /// An arrow key goes on into the line above or below. `x` is that of the caret in the window.
+    var onLeave: ((_ isDown: Bool, _ x: CGFloat) -> Void)?
+    /// A pointer over the text of an idle line selects in it at once. Beside the text it drags the row.
+    var isPointedAt = false { didSet { if isPointedAt != oldValue, !isFirstResponder { updateIdleInteraction() } } }
 
     var placeholder: String? {
         didSet { placeholderLabel.text = placeholder; updatePlaceholderVisibility() }
@@ -53,7 +57,31 @@ final class PageTextView: GrowingTextView {
             shiftTab.wantsPriorityOverSystemBehavior = true
             commands.append(shiftTab)
         }
+        if onLeave != nil {
+            for (input, isDown) in [(UIKeyCommand.inputUpArrow, false), (UIKeyCommand.inputDownArrow, true)] where isCaretInLastRow(below: isDown) {
+                let arrow = UIKeyCommand(input: input, modifierFlags: [], action: #selector(handleArrowKey))
+                arrow.wantsPriorityOverSystemBehavior = true
+                commands.append(arrow)
+            }
+        }
         return commands
+    }
+
+    /// Whether an arrow key has no more text in its direction.
+    private func isCaretInLastRow(below isDown: Bool) -> Bool {
+        guard let caret = selectedTextRange, caret.isEmpty else { return false }
+        return abs(caretRect(for: caret.start).midY - caretRect(for: isDown ? endOfDocument : beginningOfDocument).midY) < 2
+    }
+
+    @objc private func handleArrowKey(_ command: UIKeyCommand) {
+        guard markedTextRange == nil, let caret = selectedTextRange?.start else { return }
+        onLeave?(command.input == UIKeyCommand.inputDownArrow, convert(caretRect(for: caret).origin, to: nil).x)
+    }
+
+    /// Puts the caret into the first or the last row, as near to `x` in the window as it goes.
+    func setCaret(atWindowX x: CGFloat, inLastRow: Bool) {
+        let row = caretRect(for: inLastRow ? endOfDocument : beginningOfDocument)
+        setCaret(utf16Offset: caretOffset(at: CGPoint(x: convert(CGPoint(x: x, y: 0), from: nil).x, y: row.midY)))
     }
 
     init(isInteractiveWhenIdle: Bool = false) {
@@ -88,22 +116,26 @@ final class PageTextView: GrowingTextView {
     /// view's own. Those only work in a text that cannot be edited.
     private func updateIdleInteraction() {
         isEditable = hasLinks == false
-        isUserInteractionEnabled = isInteractiveWhenIdle || hasLinks
+        isUserInteractionEnabled = isInteractiveWhenIdle || hasLinks || isPointedAt
     }
 
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
-        guard isFirstResponder == false, hasLinks else { return super.point(inside: point, with: event) }
+        guard isFirstResponder == false, hasLinks || isPointedAt else { return super.point(inside: point, with: event) }
+        if hasLinks == false { return contains(point, from: beginningOfDocument, to: endOfDocument) }
         var isOnLink = false
         attributedText.enumerateAttribute(.link, in: NSRange(location: 0, length: attributedText.length)) { link, range, stop in
             guard link != nil,
                   let start = position(from: beginningOfDocument, offset: range.location),
-                  let end = position(from: start, offset: range.length),
-                  let place = textRange(from: start, to: end)
+                  let end = position(from: start, offset: range.length)
             else { return }
-            isOnLink = selectionRects(for: place).contains { $0.rect.contains(point) }
+            isOnLink = contains(point, from: start, to: end)
             stop.pointee = ObjCBool(isOnLink)
         }
         return isOnLink
+    }
+
+    private func contains(_ point: CGPoint, from start: UITextPosition, to end: UITextPosition) -> Bool {
+        textRange(from: start, to: end).map { selectionRects(for: $0).contains { $0.rect.contains(point) } } ?? false
     }
 
     override func accessibilityActivate() -> Bool {

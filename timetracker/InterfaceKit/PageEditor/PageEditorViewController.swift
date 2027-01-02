@@ -46,7 +46,20 @@ class PageEditorViewController: ListViewController {
     private var needsRevealEditingLine = false
     private var contentSizeObservation: NSKeyValueObservation?
 
-    private var typing: (lineID: UUID, step: PageHistory.Step)?
+    /// What is typed into a line while it has the caret.
+    private struct Typing {
+        let lineID: UUID
+        /// The line before all of it.
+        let original: PageEditorLine?
+        /// The last one goes on until there is a pause, or something is deleted after it was typed.
+        var steps: [PageHistory.Step]
+        var changedAt = Date()
+        var isDeleting = false
+        var isComposing = false
+        var step: PageHistory.Step? { steps.last }
+    }
+
+    private var typing: Typing?
     /// A project makes a task while its first name is typed. These go again with that name.
     private var emptiedTasks: Set<UUID> = []
     /// What lines turned into text were, so that turning one back does not create a second task.
@@ -208,6 +221,8 @@ class PageEditorViewController: ListViewController {
     func trailingSwipeActions(for _: PageEditorLine) -> [RowAction] { [] }
     func canConvertOrRemoveLine(_: PageEditorLine) -> Bool { true }
     func chips(for _: PageEditorLine) -> PageLineChips? { nil }
+    /// What a line carries to another view.
+    func dragItem(for _: PageEditorLine) -> UIDragItem? { nil }
     func toggleCompletion(_: PageEditorLine) {}
     func openTask(_: PageEditorLine) {}
     func pickExistingTask(then _: @escaping (UUID, String) -> Void) {}
@@ -287,6 +302,7 @@ class PageEditorViewController: ListViewController {
             }
             row.menu = menu
             row.isReorderable = isBlank == false
+            row.dragItem = { [weak self] in self?.dragItem(for: line) }
             row.leadingSwipe = leading
             row.trailingSwipe = trailing
             if supportsMultiSelect, line.kind == .task, line.taskID != nil, !line.isBlank {
@@ -356,9 +372,7 @@ class PageEditorViewController: ListViewController {
 
     /// The name that a task had before the typing that goes on in its line.
     private func nameBeforeTyping(in id: UUID) -> String? {
-        guard typing?.lineID == id, let line = typing?.step.before.first(where: { $0.id == id }),
-              line.taskID != nil, !line.isStep, !line.isBlank
-        else { return nil }
+        guard typing?.lineID == id, let line = typing?.original, line.taskID != nil, !line.isStep, !line.isBlank else { return nil }
         return line.text
     }
 
@@ -379,7 +393,7 @@ class PageEditorViewController: ListViewController {
         lines = kept; isDirty = true
         self.typing = nil
         guard let undoManager = context.undoManager, !undoManager.isUndoing, !undoManager.isRedoing else { return }
-        undoManager.forgetSteps(of: typing.step)
+        typing.steps.forEach(undoManager.forgetSteps)
         undoManager.showNotRenamed(lines.first { $0.id == typing.lineID }?.text ?? "")
     }
 
@@ -604,29 +618,47 @@ class PageEditorViewController: ListViewController {
         viewIfLoaded?.setNeedsLayout()
     }
 
-    /// Everything typed into a line in one go is one step. It begins with the first
+    /// What is typed into a line in one go is one step. It begins with the first
     /// character composed, so undoing half-way drops those and not the step before.
     private func beginTypingStep(_ text: String, for id: UUID) {
-        guard typing?.lineID != id, let idx = lines.firstIndex(where: { $0.id == id }) else { return }
+        guard let idx = lines.firstIndex(where: { $0.id == id }) else { return }
+        let isDeleting = text.utf16.count < lines[idx].text.utf16.count
+        let isComposing = textView(for: id)?.markedTextRange != nil
+        let goesOn = typing.map { typing in
+            typing.lineID == id && !typing.steps.isEmpty && (
+                typing.isComposing || (typing.isDeleting == isDeleting && Date().timeIntervalSince(typing.changedAt) < 2)
+            )
+        } ?? false
+        defer {
+            typing?.changedAt = Date()
+            typing?.isComposing = isComposing
+            if !isComposing { typing?.isDeleting = isDeleting }
+        }
+        if goesOn { return }
         let before = lines
         var after = lines
         after[idx].text = text
         guard before.hasSamePersistedContent(as: after) == false else { return }
         if let step = context.pageHistory.step(ofBlankLine: id, on: page, showing: before, in: context) {
             step.goOn(to: after, lineID: id)
-            typing = (id, step)
+            goOnTyping(in: id, with: step)
         } else {
             let name = after[idx].isStep ? stepName(of: after[idx]) : undoName("undo.editor.typeFormat", in: id)
             let step = PageHistory.Step(name: name, page: page, before: before, after: after, lineID: id)
             context.pageHistory.record(step, in: context)
-            typing = (id, step)
+            goOnTyping(in: id, with: step)
         }
+    }
+
+    private func goOnTyping(in id: UUID, with step: PageHistory.Step) {
+        if typing?.lineID != id { typing = Typing(lineID: id, original: step.before.first { $0.id == id }, steps: []) }
+        if typing?.step !== step { typing?.steps.append(step) }
     }
 
     func didChangeText(_ text: String, for id: UUID) {
         guard let idx = lines.firstIndex(where: { $0.id == id }) else { return }
         beginTypingStep(text, for: id)
-        typing?.step.type(text, in: id)
+        typing?.step?.type(text, in: id)
         lines[idx].text = text
         if let taskID = lines[idx].taskID, lines[idx].isBlank, context.pageHistory.hasCreated(taskID, in: id),
            nameBeforeTyping(in: id) == nil, !lines[idx].isStep, canConvertOrRemoveLine(lines[idx])
@@ -637,15 +669,15 @@ class PageEditorViewController: ListViewController {
         if let step = typing?.step, step.before.hasSamePersistedContent(as: lines) {
             // Nothing is left of it to take back.
             context.undoManager?.forgetSteps(of: step)
-            typing = nil
+            typing?.steps.removeLast()
         }
         if lines[idx].isStep {
-            typing?.step.name = stepName(of: lines[idx])
-        } else if let before = typing?.step.before.first(where: { $0.id == id && $0.isBlank == false }) {
+            typing?.step?.name = stepName(of: lines[idx])
+        } else if let before = typing?.step?.before.first(where: { $0.id == id && $0.isBlank == false }) {
             // What is left of a text while it is deleted says nothing.
-            typing?.step.name = String(format: AppStrings.localized("undo.editor.typeFormat"), shortName(of: before))
+            typing?.step?.name = String(format: AppStrings.localized("undo.editor.typeFormat"), shortName(of: before))
         } else if lines[idx].isBlank == false {
-            typing?.step.name = undoName(lines[idx].kind == .task ? "undo.task.createdFormat" : "undo.editor.typeFormat", in: id)
+            typing?.step?.name = undoName(lines[idx].kind == .task ? "undo.task.createdFormat" : "undo.editor.typeFormat", in: id)
         }
         isDirty = true
         saveTypingSoon()
@@ -664,6 +696,15 @@ class PageEditorViewController: ListViewController {
         if showsChipsForEditingTask, wasEditing { reload() }
         pendingSave?.cancel()
         pendingSave = Task { [weak self] in self?.settle() }
+    }
+
+    func didLeave(_ id: UUID, isDown: Bool, x: CGFloat) {
+        guard let index = lines.firstIndex(where: { $0.id == id }) else { return }
+        let next = index + (isDown ? 1 : -1)
+        // The first and the last line have nothing beyond them, so the caret goes to the end there.
+        guard lines.indices.contains(next) else { textView(for: id)?.setCaret(utf16Offset: isDown ? .max : 0); return }
+        focusLine(lines[next].id, offset: 0)
+        textView(for: lines[next].id)?.setCaret(atWindowX: x, inLastRow: !isDown)
     }
 
     func didReturn(on id: UUID, range: NSRange) {
@@ -819,6 +860,27 @@ class PageEditorViewController: ListViewController {
             }
             edit(next, focus: (id, textView(for: id)?.selectedRange.location ?? 0), name: undoName(key, line: id))
         }
+    }
+
+    // MARK: - Format menu
+
+    @objc func formatAsText(_: Any?) { editingLine.map { setKind(.text, of: $0) } }
+    @objc func formatAsHeading(_: Any?) { editingLine.map { setKind(.heading, of: $0) } }
+    @objc func formatAsTask(_: Any?) { editingLine.map { setKind(.task, of: $0) } }
+
+    private static let formats: [Selector: PageLineKind] = [
+        #selector(formatAsText): .text, #selector(formatAsHeading): .heading, #selector(formatAsTask): .task,
+    ]
+
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        guard let kind = Self.formats[action] else { return super.canPerformAction(action, withSender: sender) }
+        guard let line = lines.first(where: { $0.id == editingLine }) else { return false }
+        return kind == .task || line.kind != .task || canConvertOrRemoveLine(line)
+    }
+
+    override func validate(_ command: UICommand) {
+        super.validate(command)
+        if let kind = Self.formats[command.action] { command.state = lines.first { $0.id == editingLine }?.kind == kind ? .on : .off }
     }
 
     @objc private func insertExistingTask() {

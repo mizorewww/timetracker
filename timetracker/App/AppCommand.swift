@@ -179,6 +179,13 @@ extension AppCommand {
         for menu in [UIMenu.Identifier.newItem, .document, .print] {
             builder.remove(menu: menu)
         }
+        // Text here has no fonts. A line is a text, a heading or a task, with the keys of Notes.
+        for menu in [UIMenu.Identifier.font, .text] { builder.remove(menu: menu) }
+        builder.insertChild(UIMenu(options: .displayInline, children: [
+            ("page.toolbar.text", #selector(PageEditorViewController.formatAsText), "b"),
+            ("page.toolbar.heading", #selector(PageEditorViewController.formatAsHeading), "h"),
+            ("page.toolbar.task", #selector(PageEditorViewController.formatAsTask), "l"),
+        ].map { UIKeyCommand(title: AppStrings.localized($0), action: $1, input: $2, modifierFlags: [.command, .shift]) }), atStartOfMenu: .format)
         // There is no help book, only the menu's search field.
         builder.replaceChildren(ofMenu: .help) { _ in [] }
         builder.insertChild(group([.newTask, .captureInbox, .addTime]), atStartOfMenu: .file)

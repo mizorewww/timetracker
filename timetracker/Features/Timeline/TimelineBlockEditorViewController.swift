@@ -128,28 +128,16 @@ final class TimelineBlockEditorViewController: EditorViewController {
                 ViewConfiguration<FormTextView>(insets: .init(top: 10, leading: 16, bottom: 10, trailing: 16), minimumHeight: Theme.minimumTarget, make: {
                     let tv = FormTextView()
                     tv.isSingleParagraph = true
-                    tv.accessibilityLabel = placeholder
-                    let hint = UILabel()
-                    hint.tag = 901
-                    hint.font = .preferredFont(forTextStyle: .body)
-                    hint.adjustsFontForContentSizeCategory = true
-                    hint.textColor = .placeholderText
-                    hint.numberOfLines = 0
-                    hint.text = placeholder
-                    tv.addSubview(hint)
-                    hint.snp.makeConstraints { $0.top.horizontalEdges.equalTo(tv.frameLayoutGuide) }
+                    tv.placeholder = placeholder
                     return tv
                 }, update: { [weak self] tv in
                     guard let self else { return }
-                    let hint = tv.viewWithTag(901)
-                    tv.onChange = { [weak self, weak hint] text in
-                        hint?.isHidden = !text.isEmpty
+                    tv.onChange = { [weak self] text in
                         self?.draft.title = text
                         self?.setNeedsUpdateProperties()
                     }
                     tv.onReturn = { [weak self] in if self?.canSave == true { self?.save() } }
                     tv.setTextIfNeeded(draft.title)
-                    hint?.isHidden = !tv.text.isEmpty
                 })
             }),
         ]

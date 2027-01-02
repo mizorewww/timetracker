@@ -236,6 +236,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         // The actions take the place of the tabs, as in Mail.
         tabBarController?.setTabBarHidden(editing, animated: animated)
         navigationController?.setToolbarHidden(editing == false, animated: animated)
+        splitViewController?.setNeedsUpdateProperties()
         if editing {
             selectedEditingRowIDs = []
             collectionView.isEditing = true
@@ -704,9 +705,8 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         let start = session.location(in: collectionView)
         guard canDrag(at: indexPath), isOnTitledButton(start) == false, let id = dataSource.itemIdentifier(for: indexPath) else { return [] }
         drag = (id, start)
-        let item = UIDragItem(itemProvider: NSItemProvider())
-        item.localObject = dataSource.sectionIdentifier(for: indexPath.section)
-        return [item]
+        session.localContext = self
+        return [rows[id]?.dragItem?() ?? UIDragItem(itemProvider: NSItemProvider())]
     }
 
     func collectionView(_: UICollectionView, dragSessionIsRestrictedToDraggingApplication _: any UIDragSession) -> Bool {
@@ -738,8 +738,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         _: UICollectionView, dropSessionDidUpdate session: any UIDropSession,
         withDestinationIndexPath destination: IndexPath?
     ) -> UICollectionViewDropProposal {
-        guard let source = session.localDragSession?.items.first?.localObject as? String,
-              let target = dropSection(of: session, at: destination)
+        guard let source = draggedSection(in: session), let target = dropSection(of: session, at: destination)
         else {
             dropParentRowID = nil
             return UICollectionViewDropProposal(operation: .cancel)
@@ -754,10 +753,15 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         return UICollectionViewDropProposal(operation: .move, intent: isInside ? .insertAtDestinationIndexPath : .unspecified)
     }
 
+    private func draggedSection(in session: any UIDropSession) -> String? {
+        guard session.localDragSession?.localContext as? ListViewController === self else { return nil }
+        return (drag?.rowID).flatMap { dataSource.snapshot().sectionIdentifier(containingItem: $0) }
+    }
+
     /// The section that takes the dragged row. Where none does it stays in its own, as the first or the last
     /// one when the finger is above or below the rows.
     private func dropSection(of session: any UIDropSession, at destination: IndexPath?) -> String? {
-        guard let source = session.localDragSession?.items.first?.localObject as? String else { return nil }
+        guard let source = draggedSection(in: session) else { return nil }
         if let target = destination.flatMap({ dataSource.sectionIdentifier(for: $0.section) }), canMoveRows(from: source, to: target) {
             return target
         }
@@ -842,6 +846,38 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         movedSideways = 0
         onReorder(ids)
         return true
+    }
+
+    /// The focused row acts on Return as well as on the space bar.
+    override var keyCommands: [UIKeyCommand]? {
+        let commands = super.keyCommands ?? []
+        if isMultiSelecting { return commands + [UIKeyCommand(input: UIKeyCommand.inputEscape, modifierFlags: [], action: #selector(endMultiSelecting))] }
+        guard focusedRow?.onSelect != nil else { return commands }
+        return commands + [UIKeyCommand(input: "\r", modifierFlags: [], action: #selector(chooseFocusedRow))]
+    }
+
+    private var focusedRow: ListRow? {
+        (UIFocusSystem.focusSystem(for: collectionView)?.focusedItem as? UICollectionViewCell).flatMap(collectionView.indexPath).flatMap(row)
+    }
+
+    @objc private func endMultiSelecting() { setMultiSelecting(false) }
+
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        action == #selector(selectAll) ? isMultiSelecting : super.canPerformAction(action, withSender: sender)
+    }
+
+    override func selectAll(_: Any?) {
+        for id in dataSource.snapshot().itemIdentifiers where rows[id]?.isSelectableInEditingMode == true {
+            setEditingRowSelected(id, isSelected: true)
+            didToggleEditingRow(id, isSelected: true)
+        }
+        editingSelectionDidChange()
+    }
+
+    @objc private func chooseFocusedRow() { focusedRow?.onSelect?() }
+
+    func chooseFirstRow(inSections ids: [String]) {
+        ids.lazy.compactMap { self.sections[$0]?.rows.first { $0.onSelect != nil } }.first?.onSelect?()
     }
 
     private func canReorder(_ id: String) -> Bool {

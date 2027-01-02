@@ -1,3 +1,4 @@
+import GameController
 import SnapKit
 import UIKit
 
@@ -85,6 +86,12 @@ final class DatePopover: UIViewController, UIPopoverPresentationControllerDelega
         super.viewDidLoad()
         view.addSubview(picker)
         picker.snp.makeConstraints { $0.edges.equalTo(view.safeAreaLayoutGuide).inset(12) }
+    }
+
+    /// With a keyboard the digits of a time go in at once.
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        if picker.datePickerMode == .time, GCKeyboard.coalesced != nil { picker.becomeFirstResponder() }
     }
 
     func present(from button: UIButton) {

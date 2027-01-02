@@ -112,7 +112,8 @@ final class TaskPickerViewController: SearchableListViewController {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        if let name = newCategory { askForNewCategory(named: name) }
+        let isOpening = isMovingToParent || navigationController?.isBeingPresented == true
+        if let name = newCategory { askForNewCategory(named: name) } else if isOpening { startSearching(choosingFirstIn: ["search", "create"]) }
         newCategory = nil
     }
 

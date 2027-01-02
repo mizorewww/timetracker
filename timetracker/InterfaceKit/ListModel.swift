@@ -74,6 +74,8 @@ struct ListRow {
     var actsOnFocus = true
     /// Whether the row can be dragged in a section with `onReorder`.
     var isReorderable = true
+    /// For a row that can also be dropped into another view.
+    var dragItem: (() -> UIDragItem?)?
     /// Whether the row can be chosen in system editing / multi-select mode.
     var isSelectableInEditingMode = false
     /// VoiceOver label spoken for the whole row while multi-selecting.

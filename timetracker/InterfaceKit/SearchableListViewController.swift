@@ -1,3 +1,4 @@
+import GameController
 import UIKit
 
 /// A list page with a search bar. `makeSections()` reads `query`.
@@ -33,6 +34,17 @@ class SearchableListViewController: ListViewController, UISearchResultsUpdating 
         navigationItem.preferredSearchBarPlacement = isAtBottom ? .integrated : .stacked
         navigationItem.hidesSearchBarWhenScrolling = false
         definesPresentationContext = true
+    }
+
+    /// With a keyboard on the desk one types at once, and Return takes the first row found.
+    func startSearching(choosingFirstIn sectionIDs: [String]) {
+        guard GCKeyboard.coalesced != nil else { return }
+        search.searchBar.searchTextField.addAction(UIAction(identifier: .init("search.first")) { [weak self] _ in
+            guard let self, query.isEmpty == false else { return }
+            chooseFirstRow(inSections: sectionIDs)
+        }, for: .primaryActionTriggered)
+        // The field refuses it until the page has come to rest.
+        DispatchQueue.main.async { [search] in search.searchBar.becomeFirstResponder() }
     }
 
     /// Find in the Edit menu.

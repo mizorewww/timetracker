@@ -84,7 +84,9 @@ final class HomeSupplementarySectionsBuilder {
             )
             return row
         }
-        let edit = ListRow.button(
+        let edit = store.visibleTaskCount == 0 ? ListRow.button(id: "quickStart.newTask", title: AppStrings.newTask, symbol: "plus") { [context] in
+            context.presentationRouter.presentNewTask(using: context.store)
+        } : ListRow.button(
             id: "quickStart.edit",
             title: AppStrings.localized("quickStart.edit"),
             symbol: "slider.horizontal.3"

@@ -221,7 +221,6 @@ private final class WeekDayView: UIControl, UIDropInteractionDelegate {
     func dropInteraction(_: UIDropInteraction, sessionDidEnter session: any UIDropSession) {
         backgroundColor = UIColor { .tintColor.withAlphaComponent($0.userInterfaceStyle == .dark ? 0.36 : 0.18) }
         TimelineDragPayload.hover(over: self, isInside: true, in: session)
-        onDragOver?(true)
     }
 
     func dropInteraction(_: UIDropInteraction, sessionDidExit session: any UIDropSession) {
@@ -235,7 +234,12 @@ private final class WeekDayView: UIControl, UIDropInteractionDelegate {
         onDragOver?(false)
     }
 
-    func dropInteraction(_: UIDropInteraction, sessionDidUpdate _: any UIDropSession) -> UIDropProposal { .init(operation: .move) }
+    func dropInteraction(_: UIDropInteraction, sessionDidUpdate _: any UIDropSession) -> UIDropProposal {
+        // The day before is left only after this one was entered.
+        onDragOver?(true)
+        return .init(operation: .move)
+    }
+
     func dropInteraction(_: UIDropInteraction, performDrop session: any UIDropSession) { onDrop?(session) }
 
     private var circleSize: CGFloat { traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? 42 : 34 }

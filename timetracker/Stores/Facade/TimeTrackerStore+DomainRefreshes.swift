@@ -27,14 +27,12 @@ extension TimeTrackerStore {
         try refreshActiveSegments()
     }
 
-    func refreshPomodoroDomain(schedulesReconciliation: Bool = true) throws {
+    func refreshPomodoroDomain() throws {
         let runs = try pomodoroRepository?.runs() ?? []
         // A run in its next phase is still the same object, and assigning an
         // equal array tells no page about it.
         withMutation(keyPath: \.pomodoroRuns) { pomodoroRuns = runs }
-        if schedulesReconciliation {
-            schedulePomodoroReconciliation()
-        }
+        schedulePomodoroReconciliation()
     }
 
     func refreshPreferenceDomain() throws {

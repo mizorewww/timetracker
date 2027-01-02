@@ -128,7 +128,7 @@ extension TimeTrackerStore {
             if includingTasks {
                 scopes.insert(.tasks)
             }
-            try StoreRefreshCoordinator.refreshReadModels(self, plan: StoreRefreshPlan(scopes: scopes))
+            try StoreRefreshCoordinator.refresh(self, plan: StoreRefreshPlan(scopes: scopes))
         } catch {
             logReadModelRefreshFailure(error)
         }

@@ -6,24 +6,7 @@ enum StoreRefreshCoordinator {
         guard store.taskRepository != nil, store.timeRepository != nil else { return }
 
         try PerformanceSignpost.interval("Store refresh") {
-            try refreshPrimaryDomains(
-                on: store,
-                plan: plan,
-                schedulesPomodoroReconciliation: true
-            )
-            refreshDerivedDomains(on: store, plan: plan)
-            if plan.validateSelection { store.validateSelectedTask() }
-        }
-    }
-
-    static func refreshReadModels(_ store: TimeTrackerStore, plan: StoreRefreshPlan) throws {
-        guard store.taskRepository != nil, store.timeRepository != nil else { return }
-        try PerformanceSignpost.interval("Store recovery read-model refresh") {
-            try refreshPrimaryDomains(
-                on: store,
-                plan: plan,
-                schedulesPomodoroReconciliation: false
-            )
+            try refreshPrimaryDomains(on: store, plan: plan)
             refreshDerivedDomains(on: store, plan: plan)
             if plan.validateSelection { store.validateSelectedTask() }
         }
@@ -31,8 +14,7 @@ enum StoreRefreshCoordinator {
 
     private static func refreshPrimaryDomains(
         on store: TimeTrackerStore,
-        plan: StoreRefreshPlan,
-        schedulesPomodoroReconciliation: Bool
+        plan: StoreRefreshPlan
     ) throws {
         do {
             if plan.refreshTasks {
@@ -47,9 +29,7 @@ enum StoreRefreshCoordinator {
             }
             if plan.refreshPomodoro {
                 try PerformanceSignpost.interval("Pomodoro domain refresh") {
-                    try store.refreshPomodoroDomain(
-                        schedulesReconciliation: schedulesPomodoroReconciliation
-                    )
+                    try store.refreshPomodoroDomain()
                 }
             }
             if plan.refreshPreferences {

@@ -44,7 +44,7 @@ private extension TimelineScrollingBlock {
 // MARK: - Plan Block Cell
 
 /// The time, the task and today's step beside a capsule. Side by side with
-/// others there is a bar, when it begins and the task; the rest is a tap away.
+/// others there is a bar, its time and the task; the rest is a tap away.
 final class TimelinePlanBlockCell: UICollectionViewCell, TimelineScrollingBlock {
     static let standardCapsuleX: CGFloat = 2
     static let standardCapsuleWidth: CGFloat = 40
@@ -70,8 +70,9 @@ final class TimelinePlanBlockCell: UICollectionViewCell, TimelineScrollingBlock 
     private let checkboxButton = PressableButton()
     private var isNarrow = false
     private var isStacked = false
-    private var rangeText = ""
-    private var durationText = ""
+    /// The longest first; the last one always shows.
+    private var timeTexts: [String] = []
+    private var textLeading: CGFloat = 0
     private var textTop: Constraint?
     private var checkboxTop: Constraint?
 
@@ -127,9 +128,8 @@ final class TimelinePlanBlockCell: UICollectionViewCell, TimelineScrollingBlock 
     override func layoutSubviews() {
         super.layoutSubviews()
         contentView.layoutIfNeeded()
-        if !isNarrow {
-            metaLabel.text = [rangeText + " · " + durationText, rangeText].first { ($0 as NSString).size(withAttributes: [.font: metaLabel.font!]).width <= metaLabel.bounds.width } ?? rangeText
-        }
+        let room = bounds.width - textLeading - (isStacked ? 0 : Theme.minimumTarget) - (conflictView.isHidden ? 0 : conflictView.intrinsicContentSize.width + metaStack.spacing)
+        metaLabel.text = timeTexts.first { ($0 as NSString).size(withAttributes: [.font: metaLabel.font!]).width <= room } ?? timeTexts.last
         let checkBottom = isStacked ? textStack.bounds.height + Theme.minimumTarget : Theme.minimumTarget + 2
         let shift = textShift(textBottom: 2 + max(textStack.bounds.height, checkBottom))
         textTop?.update(offset: 2 + shift)
@@ -192,11 +192,11 @@ final class TimelinePlanBlockCell: UICollectionViewCell, TimelineScrollingBlock 
         iconView.isHidden = narrow
         iconView.image = UIImage(systemName: p.symbolName, withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .semibold))
 
-        rangeText = item.timeRangeText
-        durationText = item.durationText
+        let start = String(item.timeRangeText.prefix { $0 != "–" })
+        timeTexts = narrow ? [item.timeRangeText, start] : [item.timeRangeText + " · " + item.durationText, item.timeRangeText]
+        textLeading = narrow ? Self.standardCapsuleX + Self.barWidth(lanes: lanes) + Self.barSpacing : Self.standardTextLeading
         metaLabel.font = Theme.font(style, weight: item.isConflicting || narrow && item.isRunning ? .semibold : .regular, monospacedDigits: true, compatibleWith: traitCollection)
         metaLabel.textColor = item.isConflicting ? Theme.conflict : narrow && item.isRunning ? Theme.runningTime : .secondaryLabel
-        metaLabel.text = String(rangeText.prefix { $0 != "–" })
         conflictView.isHidden = !item.isConflicting
         conflictView.preferredSymbolConfiguration = UIImage.SymbolConfiguration(font: metaLabel.font, scale: .small)
         titleLabel.numberOfLines = Self.titleLines(isNarrow: narrow)
@@ -233,7 +233,7 @@ final class TimelinePlanBlockCell: UICollectionViewCell, TimelineScrollingBlock 
         }
         textStack.snp.remakeConstraints {
             textTop = $0.top.equalToSuperview().offset(2).constraint
-            if narrow { $0.leading.equalTo(capsuleView.snp.trailing).offset(Self.barSpacing) } else { $0.leading.equalToSuperview().offset(Self.standardTextLeading) }
+            $0.leading.equalToSuperview().offset(textLeading)
             if isStacked { $0.trailing.equalToSuperview() } else { $0.trailing.equalTo(checkboxButton.snp.leading) }
             $0.bottom.lessThanOrEqualToSuperview().inset(isStacked ? Theme.minimumTarget : 2)
         }

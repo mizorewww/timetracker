@@ -111,18 +111,22 @@ final class TimelineReplanViewController: ListViewController {
         moveRow.identifier = "timeline.replan.moveFirstSlot"
         moveRow.background = { _ in .clear() }
 
-        func row(_ id: String, _ key: String, _ symbol: String, destructive: Bool = false, _ run: @escaping () -> Void) -> ListRow {
-            var r = ListRow.button(id: "\(id).\(currentIndex)", title: AppStrings.localized(key), symbol: symbol, isDestructive: destructive, isEnabled: isOpen, action: run)
+        func row(_ id: String, _ title: String, _ symbol: String, destructive: Bool = false, _ run: @escaping () -> Void) -> ListRow {
+            var r = ListRow.button(id: "\(id).\(currentIndex)", title: title, symbol: symbol, isDestructive: destructive, isEnabled: isOpen, action: run)
             r.identifier = id
             return r
         }
 
-        let resolveRows = [
-            row("timeline.replan.tomorrow", "timeline.action.moveTomorrow", "arrow.right.to.line") { [weak self] in
-                guard let self else { return }
-                resolve { [actions] _ in try actions.moveToTomorrow(item.lineID) }
-            },
-            row("timeline.replan.pickTime", "timeline.replan.pickTime", "clock") { [weak self] in
+        // It keeps its time.
+        let ownTime = item.originalStartsAt.map { TimeDisplayFormatter.hourMinute($0) }
+        let tomorrowTitle = ownTime.map { String(format: AppStrings.localized("timeline.replan.moveTomorrowFormat"), $0) }
+        let tomorrowRow = row("timeline.replan.tomorrow", tomorrowTitle ?? AppStrings.localized("timeline.action.moveTomorrow"), "arrow.right.to.line") { [weak self] in
+            guard let self else { return }
+            resolve { [actions] _ in try actions.moveToTomorrow(item.lineID) }
+        }
+        let isSameAsSlot = !slot.isToday && ownTime == TimeDisplayFormatter.hourMinute(slot.startsAt)
+        let resolveRows = (isSameAsSlot ? [] : [tomorrowRow]) + [
+            row("timeline.replan.pickTime", AppStrings.localized("timeline.replan.pickTime"), "clock") { [weak self] in
                 guard let self else { return }
                 let editor = TimelineBlockEditorViewController(
                     actions: actions,
@@ -131,7 +135,7 @@ final class TimelineReplanViewController: ListViewController {
                 ) { [weak self] in self?.showOutcome() }
                 actions.presentSheet(editor, from: self)
             },
-            row("timeline.replan.complete", "timeline.action.markComplete", "checkmark.circle") { [weak self] in
+            row("timeline.replan.complete", AppStrings.localized("timeline.action.markComplete"), "checkmark.circle") { [weak self] in
                 guard let self else { return }
                 guard let line = store.pageLine(id: item.lineID), !store.isPageLineCompleted(line) else { return advance() }
                 if actions.toggleCompletion(item.lineID, reveals: false, showsToast: false, onUndone: backToCurrentItem()) { showOutcome() }

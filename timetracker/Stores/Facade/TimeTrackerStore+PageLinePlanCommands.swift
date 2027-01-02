@@ -147,7 +147,7 @@ extension TimeTrackerStore {
         else {
             return task.remindAt
         }
-        let firstDay = max(TaskAttributeFormatter.todayDayKey(now: now), TaskRecurrenceDayKey.value(for: remindAt, timeZone: schedule.timeZone))
+        let firstDay = TaskRecurrenceDayKey.value(for: max(now, remindAt), timeZone: schedule.timeZone)
         for dayKey in schedule.occurrenceDayKeys(startingFrom: firstDay).prefix(400) {
             guard let date = schedule.time(of: remindAt, on: dayKey), date > now else { continue }
             switch recurrence.day(of: repeating.id, on: dayKey) {

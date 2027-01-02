@@ -14,19 +14,6 @@ struct SyncStatus {
         mode == "iCloud"
     }
 
-    var storageStatusText: String {
-        switch mode {
-        case AppCloudSync.modeICloud:
-            AppStrings.localized("sync.storage.iCloud")
-        case AppCloudSync.modeLocal:
-            AppStrings.localized("sync.storage.local")
-        case AppCloudSync.modeLocalFallback:
-            AppStrings.localized("sync.storage.localFallback")
-        default:
-            mode
-        }
-    }
-
     func feedback(
         preferences: AppPreferences,
         isChecking: Bool,

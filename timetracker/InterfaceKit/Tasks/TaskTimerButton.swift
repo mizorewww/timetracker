@@ -242,7 +242,7 @@ extension SceneContext {
         let change = latest.change
         timerHistory.changedAt = isOutside ? latest.date : Date()
         undoManager?.record(
-            name: name, owner: timerHistory, endsTyping: isOutside == false, timerChange: change, message: message
+            name: name, owner: timerHistory, store: store, endsTyping: isOutside == false, timerChange: change, message: message
         ) { [store] in
             let outcome = UndoStepOutcome.of(refusal: AppStrings.localized("undo.refused.timerChanged")) {
                 try store.undoTimerChange(change).events.isEmpty == false

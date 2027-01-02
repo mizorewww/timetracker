@@ -1,4 +1,5 @@
 import Foundation
+import SwiftData
 
 /// The rows as they were before a write of `tt`, what became of them, and how
 /// that reads.
@@ -16,6 +17,15 @@ final class CommandLineRows {
 
     init(reader: DatabaseReader) {
         self.reader = reader
+    }
+
+    /// What an operation in `context` is about to save, against what `container` has stored until then.
+    static func changes(in context: ModelContext, of container: ModelContainer) throws -> [RowChange] {
+        let written = context.changedModelsArray + context.insertedModelsArray
+        let stored = CommandLineRows(reader: DatabaseReader(ModelContext(container))), rows = CommandLineRows(reader: DatabaseReader(context))
+        try stored.capture { name in stored.tableByName[name].map { written.contains(where: $0.holds) } ?? false }
+        (rows.tables, rows.before, rows.trashed) = (stored.tables, stored.before, stored.trashed)
+        return try rows.changes()
     }
 
     func table(_ name: String) throws -> any AnyDatabaseTable {

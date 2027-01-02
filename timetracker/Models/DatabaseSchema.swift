@@ -397,6 +397,7 @@ nonisolated protocol AnyDatabaseTable: Sendable {
     var writableFieldNames: Set<String> { get }
     var dateFieldNames: Set<String> { get }
 
+    func holds(_ model: any PersistentModel) -> Bool
     func deterministicID(keyParts: [String]) -> UUID?
     func project(reader: DatabaseReader) throws -> (active: [[String: JSONValue]], trashed: [[String: JSONValue]])
     func activeWritableRows(ids: Set<UUID>?, reader: DatabaseReader) throws -> [UUID: [String: JSONValue]]
@@ -447,6 +448,7 @@ nonisolated struct DatabaseTable<Model: PersistentModel & SoftDeletablePersisten
     var hasLogicalKey: Bool { logicalKey != nil }
     var writableFieldNames: Set<String> { Set(fields.filter { !$0.isReadOnly }.map(\.name)) }
     var dateFieldNames: Set<String> { Set(fields.filter(\.isDate).map(\.name)) }
+    func holds(_ model: any PersistentModel) -> Bool { model is Model }
     func deterministicID(keyParts: [String]) -> UUID? { makeID?(keyParts) }
 
     var schemaDescriptor: CommandLineTableSchema {

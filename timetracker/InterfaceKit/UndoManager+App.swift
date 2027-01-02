@@ -60,7 +60,7 @@ extension UndoManager {
         case .undone: done()
         case let .undoneBut(remark): done("\n" + remark)
         case let .refused(reason):
-            showToast(name.map { String(format: AppStrings.localized("undo.notice.refusedFormat"), $0, reason) } ?? reason)
+            showToast(name.map { String(format: AppStrings.localized(isRedo ? "undo.notice.notRedoneFormat" : "undo.notice.refusedFormat"), $0, reason) } ?? reason)
         }
     }
 
@@ -96,12 +96,14 @@ extension UndoManager {
     /// Single registration entry point for the window's undo history.
     /// Registration stays disabled outside this call so system typing/paste never leak in.
     /// What is being typed becomes a step before this one, unless this one is typing too (`allowsRedo`).
+    /// What is undone in `store` can be done again, row by row, as long as nothing else has changed those rows.
     /// `endsTyping` is false for what nobody did in the window.
     /// `message` says what was done, at once unless the page does so itself.
     @discardableResult
     func record(
         name: @autoclosure @escaping () -> String? = nil,
         owner: AnyObject,
+        store: TimeTrackerStore? = nil,
         allowsRedo: Bool = false,
         endsTyping: Bool = true,
         timerChange: TimerChange? = nil,
@@ -119,9 +121,16 @@ extension UndoManager {
         registerUndo(withTarget: owner) { [weak self] _ in
             guard let self else { return }
             let wasRedo = isRedoing
-            let outcome = handler()
+            let (outcome, writes) = StoreMutationSession.recordingWrites(handler)
             UndoneSteps.shared.count += 1
-            if allowsRedo == false {
+            if let store, writes.isEmpty == false {
+                record(name: name(), owner: owner, store: store, endsTyping: false, timerChange: timerChange) {
+                    .of(refusal: "") {
+                        try store.takeBack(writes)
+                        return true
+                    }
+                }
+            } else if allowsRedo == false {
                 // `isUndoing` is still true during the handler and DidUndoChange,
                 // so clearing the redo stack must happen once `undo()` returns.
                 DispatchQueue.main.async { [weak self] in
@@ -209,7 +218,7 @@ extension SceneContext {
             return String(format: AppStrings.localized("undo.otherDayFormat"), text, TaskAttributeFormatter.shortDayLabel(for: day, namesWeekdays: false))
         }
         undoManager?.record(
-            name: dated(name), owner: store, message: message.map(dated), showsToast: showsToast
+            name: dated(name), owner: store, store: store, message: message.map(dated), showsToast: showsToast
         ) { [store] in
             let outcome = UndoStepOutcome.of(refusal: refusal) { try undo(store) }
             if outcome == .undone { onUndone?() }

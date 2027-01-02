@@ -13,6 +13,17 @@ nonisolated struct StoreMutationSession: Sendable {
 
     let container: ModelContainer
 
+    /// The rows that each save changes, while someone wants to know: what undo takes back can be done again.
+    @MainActor private static var writes: [[CommandLineCommit.RowChange]]?
+
+    @MainActor
+    static func recordingWrites<Result>(_ body: () -> Result) -> (result: Result, writes: [[CommandLineCommit.RowChange]]) {
+        writes = []
+        defer { writes = nil }
+        let result = body()
+        return (result, (writes ?? []).filter { !$0.isEmpty })
+    }
+
     /// Runs the operation in a fresh context committed
     /// with one atomic save.
     @MainActor
@@ -22,7 +33,9 @@ nonisolated struct StoreMutationSession: Sendable {
     ) throws -> Result {
         try withLockedFreshContext { context in
             try context.performAtomicMutation(author: author) {
-                try operation(context)
+                let result = try operation(context)
+                if Self.writes != nil { try Self.writes?.append(CommandLineRows.changes(in: context, of: container)) }
+                return result
             }
         }
     }

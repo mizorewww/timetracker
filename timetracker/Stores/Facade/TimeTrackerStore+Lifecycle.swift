@@ -79,6 +79,20 @@ extension TimeTrackerStore {
         }
     }
 
+    /// Puts the rows of these saves back, the latest first: all of them, or none when one was changed since.
+    func takeBack(_ writes: [[CommandLineCommit.RowChange]]) throws {
+        do {
+            _ = try performStoreCommand(eventsForOutcome: \.self) { session in
+                try session.withFreshMutationContext { context in
+                    try writes.reversed().reduce(into: Set<StoreDomainEvent>()) { try $0.formUnion(CommandLineTransaction(context: context).undo($1).events) }
+                }
+            }
+        } catch is CommandLineError {
+            // That one is for whoever writes a script.
+            throw UndoRefusal()
+        }
+    }
+
     /// Runs a timer, Pomodoro or record command and refreshes this scene from
     /// what it changed. When it changed nothing or was refused, the scene was
     /// showing something outdated, so it re-reads its tasks and timers.
@@ -135,4 +149,8 @@ extension TimeTrackerStore {
         guard AppRuntimeEnvironment.isUnitTestHost == false else { return }
         CommittedMutationSystemProjectionScheduler.shared.enqueue(events: events)
     }
+}
+
+private struct UndoRefusal: LocalizedError {
+    var errorDescription: String? { AppStrings.localized("undo.refused.itemChanged") }
 }

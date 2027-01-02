@@ -250,6 +250,8 @@ final class DayTimelineViewController: UIViewController,
         if width > 0, abs(width - lastBoundsWidth) > 0.5 {
             lastBoundsWidth = width
             rebuildSnapshot()
+            // The first update had no width and read nothing, so no change in the store would bring another one.
+            setNeedsUpdateProperties()
         }
         scrollToDefaultPositionIfNeeded()
     }

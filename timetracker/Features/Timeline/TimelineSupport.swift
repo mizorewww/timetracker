@@ -44,7 +44,8 @@ struct TimelineDragPayload: Equatable {
 
     /// A row of a list looks like itself until it `showCard`s where it can be dropped.
     func makeDragItem(title: String, symbolName: String, tint: UIColor, showsCard: Bool = true) -> UIDragItem {
-        let item = UIDragItem(itemProvider: NSItemProvider(object: title as NSString))
+        // Without text, or a line that is being edited would take the title.
+        let item = UIDragItem(itemProvider: NSItemProvider())
         let card = Card(title: title, symbolName: symbolName, tint: tint)
         var payload = self
         payload.card = card
@@ -374,13 +375,20 @@ final class TimelinePlanActions {
 
     func moveTomorrowAction(lineID: UUID) -> RowAction {
         RowAction(title: AppStrings.localized("timeline.action.moveTomorrow"), symbol: "arrow.right.to.line") { [self] in
-            guard let current = store.pageLine(id: lineID) else { return }
-            let cal = Calendar.current
-            let tomorrow = cal.date(byAdding: .day, value: 1, to: Self.day(startsAt: current.startsAt, dayKey: current.dayKey))!
-            let moved = current.startsAt.map { TimelineDateMath.movingTimeOfDay($0, toDay: tomorrow, calendar: cal) }
-            let key = TaskRecurrenceDayKey.value(for: tomorrow, timeZone: cal.timeZone)
-            perform { try self.store.planPageLine(lineID: lineID, dayKey: key, startsAt: moved, minutes: current.minutes) }
+            perform { try self.moveToTomorrow(lineID) }
         }
+    }
+
+    /// From a day to come, it goes on to the next one.
+    func moveToTomorrow(_ lineID: UUID) throws -> PlanChange? {
+        guard let line = store.pageLine(id: lineID) else { return nil }
+        let calendar = Calendar.current
+        let day = max(Self.day(startsAt: line.startsAt, dayKey: line.dayKey), calendar.startOfDay(for: Date()))
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: day)!
+        return try store.planPageLine(
+            lineID: lineID, dayKey: TaskRecurrenceDayKey.value(for: tomorrow, timeZone: calendar.timeZone),
+            startsAt: line.startsAt.map { TimelineDateMath.movingTimeOfDay($0, toDay: tomorrow, calendar: calendar) }, minutes: line.minutes
+        )
     }
 
     /// Takes the line from its day, by skipping the day of a repeating task.

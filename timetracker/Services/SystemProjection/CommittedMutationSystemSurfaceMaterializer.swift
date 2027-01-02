@@ -10,6 +10,13 @@ nonisolated enum CommittedMutationLiveActivityProjection:
     /// The last one was just stopped, and that can be undone.
     case stopped(LiveActivityTimer)
 
+    /// Until then Undo lets the same Live Activity go on: a new one takes seconds to appear. Undo itself may be
+    /// held at first, and the system gives the app half a minute.
+    var endsAt: Date? {
+        guard case let .stopped(timer) = self else { return nil }
+        return timer.stoppedAt?.addingTimeInterval(TimerSlot.hold + 10)
+    }
+
     static func materialize(
         segment: TimeSegment,
         endsAt: Date?,
@@ -170,9 +177,14 @@ actor CommittedMutationSystemSurfaceMaterializer {
         ) {
             SwiftDataTimeTrackingRepository.canResume($0, running: activeTaskIDs, trackable: trackableTaskIDs, recurrence: catalog.recurrence)
         }
+        // Without a task there still is time to record.
+        let untitled = availableTasks.isEmpty ? WidgetRecentTaskSnapshot(
+            taskID: UnassignedTask.id, title: AppStrings.localized("timer.picker.startUnassigned"), path: ""
+        ) : nil
         let frames = WidgetFrame.frames(
-            after: previous?.frames ?? [], known: ranBefore, running: timers, endedAt: endedAt, suggestions: suggestions, now: now
-        ) { availableTaskByID[catalog.recurrence.workTaskID(for: $0)]?.id }
+            after: previous?.frames ?? [], known: ranBefore, running: timers, endedAt: endedAt,
+            suggestions: untitled.map { [SystemSurfaceSuggestionSlot(from: now, taskIDs: [$0.taskID])] } ?? suggestions, now: now
+        ) { availableTaskByID[catalog.recurrence.workTaskID(for: $0)]?.id ?? ($0 == untitled?.taskID ? $0 : nil) }
         var suggested = Set<UUID>()
         let widgetSnapshot = WidgetSnapshot(
             generatedAt: now,
@@ -181,7 +193,7 @@ actor CommittedMutationSystemSurfaceMaterializer {
             recentTasks: frames.flatMap(\.taskIDs)
                 .filter { suggested.insert($0).inserted }
                 .compactMap { availableTaskByID[$0] }
-                .map { WidgetRecentTaskSnapshot(task: $0, parentPath: tree.taskParentPathByID[$0.id]) },
+                .map { WidgetRecentTaskSnapshot(task: $0, parentPath: tree.taskParentPathByID[$0.id]) } + [untitled].compactMap(\.self),
             frames: frames
         )
         let watchSnapshot = WatchStateProjectionService().snapshot(

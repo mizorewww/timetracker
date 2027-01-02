@@ -18,29 +18,20 @@ struct TimeTrackerLiveActivityWidget: Widget {
                 .activitySystemActionForegroundColor(.white)
                 .widgetURL(SystemSurfaceDeepLinks.today)
         } dynamicIsland: { context in
-            let places = context.state.places(isStale: context.isStale)
-            return DynamicIsland {
-                // The first slot is beside the camera: below it is only room for one more and the footer.
-                DynamicIslandExpandedRegion(.leading) {
-                    TimerSlotTitle(place: places[0], isNarrow: true)
-                        .frame(height: TimerSlotStop.size)
-                        .liveActivityTextSize()
-                }
-                DynamicIslandExpandedRegion(.trailing) {
-                    TimerSlotStop(place: places[0])
-                        .liveActivityTextSize()
-                }
+            DynamicIsland {
+                // All in one region: those beside the camera leave a name half the width.
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(spacing: 0) {
-                        // Once it is there it stays, so that nothing below it moves.
-                        if context.state.board?.slots.count == TimerSlot.count {
-                            TimerSlotView(place: places[1], isNarrow: true)
-                                .frame(height: TimerSlotStop.size)
+                        // Once the second is there it stays, so that nothing below it moves.
+                        ForEach(0 ..< max(1, context.state.board?.slots.count ?? 0), id: \.self) { index in
+                            // The camera reaches into the first.
+                            TimerSlotView(slot: context.slot(index), isSmall: true, titleInset: index == 0 ? 12 : 0)
+                                .frame(height: StopIcon.size)
                         }
-                        LiveActivityFooter(place: places.last)
+                        LiveActivityFooter(context: context)
                     }
-                    // The space between the regions is height that the footer needs.
-                    .padding(.top, -8)
+                    // The system allows 160 points.
+                    .padding(.top, -13)
                     .liveActivityTextSize()
                 }
             } compactLeading: {

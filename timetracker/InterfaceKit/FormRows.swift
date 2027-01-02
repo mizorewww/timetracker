@@ -1,3 +1,4 @@
+import SnapKit
 import UIKit
 
 /// Ready-made rows for forms and settings pages.
@@ -577,6 +578,32 @@ final class FormTextView: GrowingTextView {
         didSet { returnKeyType = isSingleParagraph ? .done : .default }
     }
 
+    /// Shown while it is empty.
+    var placeholder: String? {
+        didSet {
+            accessibilityLabel = placeholder
+            hint.text = placeholder
+            addSubview(hint)
+            hint.snp.makeConstraints {
+                $0.top.equalTo(frameLayoutGuide).inset(textContainerInset.top)
+                $0.horizontalEdges.equalTo(frameLayoutGuide)
+            }
+        }
+    }
+
+    private let hint = {
+        let hint = UILabel()
+        hint.font = .preferredFont(forTextStyle: .body)
+        hint.adjustsFontForContentSizeCategory = true
+        hint.textColor = .placeholderText
+        hint.numberOfLines = 0
+        return hint
+    }()
+
+    override var text: String! {
+        didSet { hint.isHidden = text.isEmpty == false }
+    }
+
     var onReturn: (() -> Void)?
     var onDeleteEmpty: (() -> Void)?
     /// Saves what was typed before a step of the window is recorded. Without it the editing ends.
@@ -635,6 +662,7 @@ final class FormTextView: GrowingTextView {
 
     override func textViewDidChange(_ view: UITextView) {
         echo.typed(text)
+        hint.isHidden = text.isEmpty == false
         onChange?(text)
         super.textViewDidChange(view)
     }

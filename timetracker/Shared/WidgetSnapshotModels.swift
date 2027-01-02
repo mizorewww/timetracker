@@ -56,6 +56,11 @@ nonisolated struct WidgetFrame: Codable, Equatable, Sendable {
         rows[row].flatMap { $0.stoppedAt == nil ? $0.timer.taskID : nil }
     }
 
+    /// What the rows show: one that was just stopped still says so.
+    func shownRows(at date: Date) -> [TimerSlot?] {
+        rows.map { $0.flatMap { $0.isUndone || ($0.stoppedAt ?? .distantFuture) <= date.addingTimeInterval(-TimerSlot.hold) ? nil : $0 } }
+    }
+
     func starts(_ index: Int) -> UUID? {
         taskIDs.indices.contains(index) && busyTaskIDs.contains(taskIDs[index]) == false ? taskIDs[index] : nil
     }

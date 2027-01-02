@@ -96,73 +96,41 @@ nonisolated struct TimerSlot: Codable, Hashable, Identifiable, Sendable {
     var isUndone = false
     /// Whether its task can be started again.
     var canResume = false
-    /// The Stop of another timer was here just before.
-    var isHeld = false
+    /// Until then a tap in the slot does nothing.
+    var heldUntil = Date.distantPast
 
     var id: UUID {
         timer.id
     }
-}
 
-/// What the Live Activity shows in one place. A tap there does this, or nothing where it says so.
-nonisolated enum SurfacePlace: Equatable {
-    case running(TimerSlot, canStop: Bool)
-    case ended(TimerSlot)
-    case resume(TimerSlot)
-    case footer(undo: TimerUndo?, hiddenCount: Int)
-    case empty
-
-    var slot: TimerSlot? {
-        switch self {
-        case let .running(slot, _), let .ended(slot), let .resume(slot): slot
-        case .footer, .empty: nil
-        }
+    /// The timer that a tap stops, or the task that it starts again.
+    var action: UUID? {
+        stoppedAt == nil ? id : canResume ? timer.taskID : nil
     }
 }
 
 /// The two slots and the place of Undo below them, for the Lock Screen and the Dynamic Island.
 /// The system may draw them long after they changed, and until then a tap lands on what the new
-/// one has in that place. So what is new there is held while something else may still be seen.
-/// Only a timer that starts or stops moves anything, never the time that passes.
+/// one has in that place. So a place whose action changed, also back to the one from before, is held
+/// for `TimerSlot.hold`. The command looks at the time, so that it ends without another picture.
 nonisolated struct TimerBoard: Codable, Hashable, Sendable {
     var slots: [TimerSlot] = []
     /// How many run that have no slot.
     var hiddenCount = 0
-    /// When a timer last started or stopped, or a slot was given up.
+    /// When a timer last started or stopped.
     var changedAt = Date.distantPast
     /// Takes back that change.
     var undo: TimerUndo?
-    /// Until then the Undo of another change may still be seen.
+    /// Until then a tap on Undo does nothing.
     var undoHeldUntil = Date.distantPast
-
-    /// From then on what was held or stopped can be tapped.
-    var settlesAt: Date {
-        changedAt.addingTimeInterval(TimerSlot.hold)
-    }
 
     var undoEndsAt: Date {
         changedAt.addingTimeInterval(TimerGoBackPolicy.surfaceUndoWindow)
     }
 
-    /// Whether the Stop of no other timer can still be seen, where there is one place for all.
-    func isAlone(_ timerID: UUID, at date: Date) -> Bool {
-        settlesAt <= date || slots.allSatisfy { slot in
-            slot.id == timerID ? slot.isHeld == false : slot.stoppedAt.map { $0.addingTimeInterval(TimerSlot.hold) <= date } ?? false
-        }
-    }
-
-    /// The slots from the top, and what is below them.
-    func places(at date: Date) -> [SurfacePlace] {
-        let isSettled = settlesAt <= date
-        let undo = undoHeldUntil <= date && date < undoEndsAt ? undo : nil
-        return (0 ..< TimerSlot.count).map { index in
-            guard slots.indices.contains(index) else { return .empty }
-            let slot = slots[index]
-            if slot.stoppedAt == nil {
-                return .running(slot, canStop: (isSettled || slot.isHeld == false) && slot.timer.isFinished(at: date) == false)
-            }
-            return isSettled == false ? .ended(slot) : slot.canResume ? .resume(slot) : .empty
-        } + [undo == nil && hiddenCount == 0 ? .empty : .footer(undo: undo, hiddenCount: hiddenCount)]
+    /// What is in a slot. One that does nothing any more goes once it was seen.
+    func slot(_ index: Int, at date: Date) -> TimerSlot? {
+        slots.indices.contains(index) && (slots[index].action != nil || date < slots[index].heldUntil) ? slots[index] : nil
     }
 
     /// The board once other timers run than those in `old`. `running` begins with the oldest;
@@ -171,42 +139,42 @@ nonisolated struct TimerBoard: Codable, Hashable, Sendable {
         after old: Set<UUID>, running: [SystemSurfaceTimerSnapshot], endedAt: [UUID: Date],
         latest: (undo: TimerUndo, date: Date)?, now: Date, canResume: (UUID) -> Bool
     ) -> TimerBoard {
-        let isChanged = Set(running.map(\.id)) != old, wasSettled = settlesAt <= now
+        let isChanged = Set(running.map(\.id)) != old
+        // The system may take Undo, or one that is over, away only long after it ended.
+        let isSeen = now < changedAt.addingTimeInterval(TimerGoBackPolicy.lateUndoWindow)
         var next = self
         for index in slots.indices {
-            if wasSettled { next.slots[index].isHeld = false }
             if let timer = running.first(where: { $0.id == slots[index].id }) {
-                next.slots[index].timer = timer
-                next.slots[index].stoppedAt = nil
-                next.slots[index].isUndone = false
+                next.slots[index] = TimerSlot(timer: timer, heldUntil: slots[index].heldUntil)
             } else if slots[index].stoppedAt == nil {
                 next.slots[index].stoppedAt = endedAt[slots[index].id] ?? now
                 next.slots[index].isUndone = endedAt[slots[index].id] == nil
             }
         }
-        if isChanged { next.assign(running, after: old, endedAt: endedAt, now: now) }
+        if isChanged {
+            next.assign(running, after: old, endedAt: endedAt)
+            next.changedAt = now
+        }
         for index in next.slots.indices {
             next.slots[index].canResume = next.slots[index].isUndone == false && canResume(next.slots[index].timer.taskID)
+            if slots.indices.contains(index), next.slots[index].action != slots[index].action, isSeen || old.isEmpty == false {
+                next.slots[index].heldUntil = now.addingTimeInterval(TimerSlot.hold)
+            }
         }
         next.hiddenCount = running.count - next.slots.count { $0.stoppedAt == nil }
         // One before the change that was undone is not offered: a second tap must not undo it as well.
         next.undo = latest.flatMap { (isChanged ? $0.date > changedAt : $0.undo.segmentID == undo?.segmentID) ? $0.undo : nil }
-        // The system may take the one of before away only long after it ended.
-        if undo != nil, undo != next.undo, now < changedAt.addingTimeInterval(TimerGoBackPolicy.lateUndoWindow) {
-            next.undoHeldUntil = now.addingTimeInterval(TimerSlot.hold)
-        }
-        // A slot is also given up, or taken back.
-        if isChanged || wasSettled && next.slots.map(\.canResume) != slots.map(\.canResume) { next.changedAt = now }
+        if undo != nil, undo != next.undo, isSeen { next.undoHeldUntil = now.addingTimeInterval(TimerSlot.hold) }
         return next
     }
 
-    private mutating func assign(_ running: [SystemSurfaceTimerSnapshot], after old: Set<UUID>, endedAt: [UUID: Date], now: Date) {
+    private mutating func assign(_ running: [SystemSurfaceTimerSnapshot], after old: Set<UUID>, endedAt: [UUID: Date]) {
         let hidden = running.filter { timer in slots.contains { $0.id == timer.id } == false }
         let started = hidden.filter { old.contains($0.id) == false }.suffix(TimerSlot.count)
         for timer in started + hidden.filter({ started.contains($0) == false }) {
             let isNew = started.contains(timer)
             if let own = slots.firstIndex(where: { $0.stoppedAt != nil && $0.timer.taskID == timer.taskID }) {
-                slots[own] = TimerSlot(timer: timer, isHeld: slots[own].isHeld)
+                slots[own] = TimerSlot(timer: timer)
             } else if slots.count < TimerSlot.count {
                 slots.append(TimerSlot(timer: timer))
             } else if let taken = slots.indices
@@ -216,10 +184,7 @@ nonisolated struct TimerBoard: Codable, Hashable, Sendable {
                     ?? slots.indices.filter({ isNew && old.contains(slots[$0].id) })
                     .min(by: { slots[$0].timer.startedAt < slots[$1].timer.startedAt })
             {
-                let stoppedAt = slots[taken].stoppedAt ?? now
-                slots[taken] = TimerSlot(
-                    timer: timer, isHeld: slots[taken].isHeld || stoppedAt.addingTimeInterval(TimerSlot.hold) > now
-                )
+                slots[taken] = TimerSlot(timer: timer)
             }
         }
     }

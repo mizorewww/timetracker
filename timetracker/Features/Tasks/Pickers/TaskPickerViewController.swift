@@ -203,7 +203,7 @@ final class TaskPickerViewController: SearchableListViewController {
             guard rows.isEmpty == false else { return nil }
             return ListSection(
                 id: "running",
-                header: AppStrings.localized("timer.picker.runningHeader"),
+                header: segments.allSatisfy { $0.endedAt != nil } ? TimersText.stopped : AppStrings.localized("timer.picker.runningHeader"),
                 rows: rows
             )
         }

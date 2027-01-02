@@ -4,7 +4,7 @@ import UIKit
 /// several thoughts can be typed in a row.
 final class InboxCaptureView: UIStackView {
     private let inputRow = UIStackView()
-    private let field = FormTextField()
+    private let field = FormTextView()
     private let addButton = UIButton(configuration: .bare)
     /// Returns whether the item was added.
     var onSubmit: ((String) -> Bool)?
@@ -16,10 +16,11 @@ final class InboxCaptureView: UIStackView {
 
     /// What is typed but not added yet.
     var draft: String {
-        get { field.text ?? "" }
+        get { field.text }
         set {
             guard draft != newValue else { return }
             field.text = newValue
+            field.invalidateCellSize()
             updateButton()
         }
     }
@@ -33,17 +34,15 @@ final class InboxCaptureView: UIStackView {
         plus.isUserInteractionEnabled = true
         plus.addGestureRecognizer(UITapGestureRecognizer(target: field, action: #selector(UIResponder.becomeFirstResponder)))
 
+        field.isSingleParagraph = true
+        field.textContainerInset = .init(top: 12, left: 0, bottom: 12, right: 0)
         field.placeholder = AppStrings.localized("inbox.addPlaceholder")
-        field.accessibilityLabel = field.placeholder
         field.accessibilityHint = AppStrings.localized("inbox.capture.hint")
         field.accessibilityIdentifier = "inbox.capture.field"
-        field.clearButtonMode = .never
         field.setContentHuggingPriority(.fittingSizeLevel, for: .horizontal)
         field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         field.onChange = { [weak self] text in
             self?.updateButton()
-            // The item added last may have taken its place on a low screen.
-            self?.field.revealCaret()
             self?.onType?(text)
         }
         field.onReturn = { [weak self] in self?.submit() }

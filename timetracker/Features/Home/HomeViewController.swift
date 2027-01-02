@@ -129,7 +129,7 @@ final class HomeViewController: UIViewController {
     }
 
     /// Beside the timeline the timer bar stands below the diary.
-    var timerBarArea: UIView? { isWide ? body : nil }
+    var timerBarArea: UIView { body }
 
     private var isWide: Bool { timeline.view.superview === columns }
 

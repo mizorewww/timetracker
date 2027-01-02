@@ -21,8 +21,21 @@ final class SplitShellController: UISplitViewController, PageShell {
     }()
 
     private let edgeInteraction = UIScrollEdgeElementContainerInteraction()
-    private var barCenterXConstraint: NSLayoutConstraint?
-    private var barWidthConstraint: NSLayoutConstraint?
+    private var barPlace: [NSLayoutConstraint] = []
+    /// What the bar stands in the middle of.
+    private weak var barArea: UIView? {
+        didSet {
+            guard barArea !== oldValue || barPlace.isEmpty else { return }
+            NSLayoutConstraint.deactivate(barPlace)
+            let area: UILayoutGuide = (barArea ?? view).safeAreaLayoutGuide
+            barPlace = [
+                glassContainer.centerXAnchor.constraint(equalTo: area.centerXAnchor),
+                glassContainer.widthAnchor.constraint(lessThanOrEqualTo: area.widthAnchor, constant: -Self.horizontalInset * 2),
+            ]
+            NSLayoutConstraint.activate(barPlace)
+        }
+    }
+
     private var restingBottomConstraint: NSLayoutConstraint?
     private var editingBottomConstraint: NSLayoutConstraint?
     private var isEditingBarNote = false
@@ -61,8 +74,8 @@ final class SplitShellController: UISplitViewController, PageShell {
         timerBar.snp.makeConstraints { $0.edges.equalToSuperview() }
         view.addSubview(glassContainer)
 
-        let centerX = glassContainer.centerXAnchor.constraint(equalTo: view.leadingAnchor)
         let width = glassContainer.widthAnchor.constraint(equalToConstant: Self.maximumBarWidth)
+        width.priority = .defaultHigh
         let restingBottom = glassContainer.bottomAnchor.constraint(
             equalTo: view.safeAreaLayoutGuide.bottomAnchor,
             constant: -Self.bottomMargin
@@ -71,11 +84,9 @@ final class SplitShellController: UISplitViewController, PageShell {
             equalTo: view.keyboardLayoutGuide.topAnchor,
             constant: -Self.bottomMargin
         )
-        barCenterXConstraint = centerX
-        barWidthConstraint = width
         restingBottomConstraint = restingBottom
         editingBottomConstraint = editingBottom
-        NSLayoutConstraint.activate([centerX, width, restingBottom])
+        NSLayoutConstraint.activate([width, restingBottom])
 
         setNeedsUpdateProperties()
     }
@@ -139,18 +150,9 @@ final class SplitShellController: UISplitViewController, PageShell {
     private func updateFloatingBarGeometry() {
         guard let secondary = viewController(for: .secondary) else { return }
         edgeInteraction.scrollView = shownNavigation?.topViewController?.contentScrollView(for: .bottom)
-        let area = shownNavigation?.topViewController.flatMap { ($0 as? HomeViewController)?.timerBarArea }
-        let secondaryFrame = (area ?? secondary.viewIfLoaded).map {
-            $0.convert($0.safeAreaLayoutGuide.layoutFrame, to: view)
-        } ?? view.bounds
-        let availableWidth = max(0, secondaryFrame.width - Self.horizontalInset * 2)
-        let barWidth = min(Self.maximumBarWidth, availableWidth)
-        if abs((barCenterXConstraint?.constant ?? 0) - secondaryFrame.midX) > 0.5 {
-            barCenterXConstraint?.constant = secondaryFrame.midX
-        }
-        if abs((barWidthConstraint?.constant ?? 0) - barWidth) > 0.5 {
-            barWidthConstraint?.constant = barWidth
-        }
+        let area = (shownNavigation?.topViewController as? HomeViewController)?.timerBarArea ?? secondary.viewIfLoaded
+        // A page that was just chosen is not in here yet.
+        barArea = area?.isDescendant(of: view) == true ? area : nil
 
         let barHeight = glassContainer.bounds.height > 0
             ? glassContainer.bounds.height

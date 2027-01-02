@@ -9,6 +9,7 @@ extension TaskPickerViewController {
         }
         var section = ListSection(id: "categories", header: AppStrings.localized("taskLocation.categoriesHeader"), rows: [])
         if categories.isEmpty {
+            section.id = "newCategory"
             let title = query
             section.rows = [.button(
                 id: "category.createDirect",

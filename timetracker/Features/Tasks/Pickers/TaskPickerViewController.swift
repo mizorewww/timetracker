@@ -113,7 +113,7 @@ final class TaskPickerViewController: SearchableListViewController {
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         let isOpening = isMovingToParent || navigationController?.isBeingPresented == true
-        if let name = newCategory { askForNewCategory(named: name) } else if isOpening { startSearching(choosingFirstIn: ["search", "create"]) }
+        if let name = newCategory { askForNewCategory(named: name) } else if isOpening { startSearching(choosingFirstIn: ["categories", "search", "create", "newCategory"]) }
         newCategory = nil
     }
 
@@ -287,7 +287,7 @@ final class TaskPickerViewController: SearchableListViewController {
         sections.removeAll { $0.rows.isEmpty && $0.id != Self.checklistChoiceID }
         if sections.last?.id == Self.checklistChoiceID { sections.removeLast() }
         // What is found but cannot be chosen says why.
-        if query.isEmpty == false, hasChoice == false, sections.contains(where: { $0.id == "running" || $0.id == "categories" }) == false {
+        if query.isEmpty == false, hasChoice == false, sections.contains(where: { ["running", "categories", "newCategory"].contains($0.id) }) == false {
             let searchQuery = query
             if mode == .timer {
                 let title = String(format: AppStrings.localized("timer.picker.createAndStartFormat"), searchQuery)

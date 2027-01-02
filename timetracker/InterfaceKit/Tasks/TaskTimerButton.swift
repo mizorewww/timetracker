@@ -220,6 +220,8 @@ extension SceneContext {
               // One before the change that was undone there is not offered.
               latest.date >= timerHistory.changedAt, let name = timerActionName(for: latest.change)
         else { return }
+        // It takes a note as well.
+        if case let .stop(segmentID) = latest.change { store.recordRecentlyStopped(segmentID: segmentID) }
         recordTimerChange(latest, name: name, isOutside: true)
     }
 

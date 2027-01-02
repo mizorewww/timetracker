@@ -4,11 +4,14 @@ import UIKit
 /// it was dismissed.
 protocol RoutedSheet: UIViewController {
     var onDismissed: (() -> Void)? { get set }
+    /// What was done since then was done in the sheet.
+    var openedAt: Date { get }
 }
 
 /// The navigation controller every UIKit sheet is wrapped in.
 final class SheetNavigationController: UINavigationController, RoutedSheet {
     var onDismissed: (() -> Void)?
+    let openedAt = Date()
     /// Presents the sheets this one opens on top of itself.
     var nestedPresenter: ScenePresenter?
 
@@ -58,9 +61,9 @@ final class SheetNavigationController: UINavigationController, RoutedSheet {
         return super.canPerformAction(action, withSender: sender)
     }
 
-    /// Escape closes a sheet the way a swipe does, so unsaved edits are asked about.
+    /// Escape goes back a page, and closes the first the way a swipe does, so unsaved edits are asked about.
     @objc private func close() {
-        guard let presentationController else { return }
+        guard popViewController(animated: true) == nil, let presentationController else { return }
         let delegate = presentationController.delegate
         if delegate?.presentationControllerShouldDismiss?(presentationController) == false {
             delegate?.presentationControllerDidAttemptToDismiss?(presentationController)

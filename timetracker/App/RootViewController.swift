@@ -10,10 +10,16 @@ final class RootViewController: UIViewController {
         [viewIfLoaded?.window?.firstResponder?.undoManager, context.undoManager].compactMap(\.self)
     }
 
-    /// Not the steps of the window while an alert is open: what changes behind it cannot be seen.
-    private func history(_ can: (UndoManager) -> Bool) -> UndoManager? {
-        let isAlertOpen = topmostPresented is UIAlertController
-        return histories.first { can($0) && (isAlertOpen == false || $0 !== context.undoManager) }
+    private var isAlertOpen: Bool { topmostPresented is UIAlertController }
+
+    /// Not what changes behind an alert, or behind a sheet that did not do it: that cannot be seen.
+    private func history(redo: Bool = false) -> UndoManager? {
+        histories.first { history in
+            guard redo ? history.canRedo : history.canUndo else { return false }
+            guard history === context.undoManager, topmostPresented !== self else { return true }
+            return isAlertOpen == false
+                && (presentedViewController as? RoutedSheet).map { history.isNextStep(redo: redo, recordedAfter: $0.openedAt) } == true
+        }
     }
 
     /// What the next undo takes back.
@@ -61,24 +67,24 @@ final class RootViewController: UIViewController {
     // MARK: - Menu commands & window-wide undo
 
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
-        if action == #selector(undo(_:)) { return history(\.canUndo) != nil }
-        if action == #selector(redo(_:)) { return history(\.canRedo) != nil }
+        if action == #selector(undo(_:)) { return history() != nil }
+        if action == #selector(redo(_:)) { return history(redo: true) != nil }
         return super.canPerformAction(action, withSender: sender)
     }
 
     override func validate(_ command: UICommand) {
         super.validate(command)
-        if command.action == #selector(undo(_:)), let history = history(\.canUndo) {
+        if command.action == #selector(undo(_:)), let history = history() {
             command.title = history.undoTitle
             return
         }
-        if command.action == #selector(redo(_:)), let history = history(\.canRedo) {
+        if command.action == #selector(redo(_:)), let history = history(redo: true) {
             command.title = history.redoMenuItemTitle
             return
         }
         guard let appCommand = AppCommand(command) else { return }
         command.title = appCommand.title(in: context)
-        command.attributes = appCommand.isEnabled(in: context) ? [] : .disabled
+        command.attributes = appCommand.isEnabled(in: context) && isAlertOpen == false ? [] : .disabled
     }
 
     /// UIKit gives Cmd+Z to the view with the caret alone, and does so before any key
@@ -97,16 +103,15 @@ final class RootViewController: UIViewController {
         }
     }
 
-    @objc func undo(_: Any?) { history(\.canUndo)?.undo() }
+    @objc func undo(_: Any?) { history()?.undo() }
 
-    @objc func redo(_: Any?) { history(\.canRedo)?.redo() }
+    @objc func redo(_: Any?) { history(redo: true)?.redo() }
 
     override func motionEnded(_ motion: UIEvent.EventSubtype, with event: UIEvent?) {
         super.motionEnded(motion, with: event)
-        guard motion == .motionShake, UIAccessibility.isShakeToUndoEnabled else { return }
+        guard motion == .motionShake, UIAccessibility.isShakeToUndoEnabled, isAlertOpen == false else { return }
         let presenter = topmostPresented
-        guard presenter is UIAlertController == false else { return }
-        let undoing = history(\.canUndo), redoing = history(\.canRedo)
+        let undoing = history(), redoing = history(redo: true)
         guard let title = undoing?.undoTitle ?? redoing?.redoMenuItemTitle else { return }
         let alert = UIAlertController(title: title, message: nil, preferredStyle: .alert)
         if let undoing {
@@ -120,7 +125,7 @@ final class RootViewController: UIViewController {
     }
 
     @objc func performAppCommand(_ sender: UICommand) {
-        guard let command = AppCommand(sender), command.isEnabled(in: context) else { return }
+        guard let command = AppCommand(sender), command.isEnabled(in: context), isAlertOpen == false else { return }
         command.perform(in: context)
     }
 

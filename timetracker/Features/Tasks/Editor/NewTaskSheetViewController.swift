@@ -6,6 +6,7 @@ import UIKit
 /// and a Done button. Return submits and closes.
 final class NewTaskSheetViewController: UIViewController, RoutedSheet, UIAdaptivePresentationControllerDelegate {
     var onDismissed: (() -> Void)?
+    let openedAt = Date()
 
     private let context: SceneContext
     private let returnDestination: TimeTrackerStore.DesktopDestination

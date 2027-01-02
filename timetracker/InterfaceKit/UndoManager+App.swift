@@ -18,6 +18,7 @@ extension UndoManager.UserInfoKey {
     static let timerChange = Self(rawValue: "timetracker.undo.timerChange")
     static let retainedOwner = Self(rawValue: "timetracker.undo.retainedOwner")
     static let message = Self(rawValue: "timetracker.undo.message")
+    static let recordedAt = Self(rawValue: "timetracker.undo.recordedAt")
 }
 
 extension Notification.Name {
@@ -72,6 +73,12 @@ extension UndoManager {
     /// What the latest step says it did.
     var topMessage: String? {
         canUndo ? undoActionUserInfoValue(forKey: .message) as? String : nil
+    }
+
+    /// Whether the next step to undo, or to redo, was recorded after `date`.
+    func isNextStep(redo: Bool, recordedAfter date: Date) -> Bool {
+        let value = redo ? redoActionUserInfoValue(forKey: .recordedAt) : undoActionUserInfoValue(forKey: .recordedAt)
+        return (value as? Date).map { $0 > date } ?? false
     }
 
     var topTimerChange: TimerChange? {
@@ -141,6 +148,7 @@ extension UndoManager {
             showToast(of: outcome, name: name().map(Self.shortened), isRedo: wasRedo)
         }
         if let name = name() { setActionName(Self.shortened(name)) }
+        setActionUserInfoValue(Date(), forKey: .recordedAt)
         if let timerChange {
             setActionUserInfoValue(timerChange, forKey: .timerChange)
         }

@@ -13,7 +13,7 @@ struct StoreScopedSegmentCommandCoordinator {
                 taskID: taskID,
                 startedAt: draft.startedAt,
                 endedAt: draft.endedAt,
-                note: draft.note.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
+                note: UserText.note(draft.note)
             )
             ledger.note(segment)
             return segment.id

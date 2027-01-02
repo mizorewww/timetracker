@@ -118,6 +118,12 @@ final class TimelineReplanViewController: ListViewController {
         }
 
         let resolveRows = [
+            row("timeline.replan.tomorrow", "timeline.action.moveTomorrow", "arrow.right.to.line") { [weak self] in
+                let calendar = Calendar.current, tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: Date()))!
+                let dayKey = TaskRecurrenceDayKey.value(for: tomorrow, timeZone: calendar.timeZone)
+                let start = item.originalStartsAt.map { TimelineDateMath.movingTimeOfDay($0, toDay: tomorrow, calendar: calendar) }
+                self?.resolve { try $0.planPageLine(lineID: item.lineID, dayKey: dayKey, startsAt: start, minutes: item.presentation.minutes) }
+            },
             row("timeline.replan.pickTime", "timeline.replan.pickTime", "clock") { [weak self] in
                 guard let self else { return }
                 let editor = TimelineBlockEditorViewController(

@@ -230,6 +230,11 @@ final class TimelineTrayView: UIView,
         return false
     }
 
+    func collectionView(_: UICollectionView, contextMenuConfigurationForItemsAt indexPaths: [IndexPath], point _: CGPoint) -> UIContextMenuConfiguration? {
+        guard collectionView.panGestureRecognizer.numberOfTouches == 0, let chip = indexPaths.first.map({ activeItems[$0.item] }) else { return nil }
+        return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in RowAction.menu(self?.accessibilityActionsForChip?(chip) ?? []) }
+    }
+
     func collectionView(_: UICollectionView, itemsForBeginning _: any UIDragSession, at ip: IndexPath) -> [UIDragItem] {
         let chip = activeItems[ip.item]
         var payload = chip.payload

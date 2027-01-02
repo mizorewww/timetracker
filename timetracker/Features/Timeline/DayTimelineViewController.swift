@@ -663,6 +663,22 @@ final class DayTimelineViewController: UIViewController,
         }
     }
 
+    /// The same as VoiceOver offers. A finger that is held moves the block instead, as in every list.
+    func collectionView(_: UICollectionView, contextMenuConfigurationForItemsAt indexPaths: [IndexPath], point: CGPoint) -> UIContextMenuConfiguration? {
+        guard collectionView.panGestureRecognizer.numberOfTouches == 0, let ip = indexPaths.first ?? collectionView.indexPathForItem(at: point) else { return nil }
+        let actions: () -> [RowAction]
+        switch DayTimelineCollectionViewLayout.Section(rawValue: ip.section)! {
+        case .planBlocks:
+            let id = planItems[ip.item].lineID
+            actions = { [weak self] in self?.planActions.lineActions(lineID: id) { self?.editPlan(id) } ?? [] }
+        case .actualSegments:
+            guard let segment = store.ledgerDomainStore.segment(for: actualItems[ip.item].segmentID) else { return nil }
+            actions = { [weak self] in self.map { ListRow.recordActions(segment, on: $0.day, context: $0.context, presenter: $0) } ?? [] }
+        case .untrackedGaps, .planGaps: return nil
+        }
+        return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { _ in RowAction.menu(actions()) }
+    }
+
     func scrollViewDidScroll(_: UIScrollView) {
         if activeDrop != nil { updateDropPlaceholder() }
         collectionView.visibleCells.forEach(keepTextInSight)
@@ -736,7 +752,11 @@ final class DayTimelineViewController: UIViewController,
     }
 
     func collectionView(_: UICollectionView, canHandle session: any UIDropSession) -> Bool { activeResize == nil && layout.columnMetrics.plan != nil && TimelineDragPayload.from(session) != nil }
-    func collectionView(_: UICollectionView, dropSessionDidEnter _: any UIDropSession) { showsAddButton = false }
+    func collectionView(_: UICollectionView, dropSessionDidEnter session: any UIDropSession) {
+        showsAddButton = false
+        TimelineDragPayload.showCard(in: session)
+    }
+
     func collectionView(_: UICollectionView, dropSessionDidEnd _: any UIDropSession) {
         endDropPreview()
         showsAddButton = true

@@ -42,14 +42,19 @@ struct TimelineDragPayload: Equatable {
 
     static let cardWidth: CGFloat = 160
 
-    func makeDragItem(title: String, symbolName: String, tint: UIColor) -> UIDragItem {
+    /// A row of a list looks like itself until it `showCard`s where it can be dropped.
+    func makeDragItem(title: String, symbolName: String, tint: UIColor, showsCard: Bool = true) -> UIDragItem {
         let item = UIDragItem(itemProvider: NSItemProvider(object: title as NSString))
         let card = Card(title: title, symbolName: symbolName, tint: tint)
         var payload = self
         payload.card = card
         item.localObject = payload
-        item.previewProvider = { Self.preview(of: card) }
+        if showsCard { item.previewProvider = { Self.preview(of: card) } }
         return item
+    }
+
+    static func showCard(in session: any UIDropSession) {
+        if let item = session.items.first, let card = from(session)?.card { item.previewProvider = { preview(of: card) } }
     }
 
     /// The card would lie over the day that the finger is on, so there it goes away.
@@ -351,14 +356,7 @@ final class TimelinePlanActions {
         if let timer = store.workTask(of: line).flatMap({ timerAction(for: $0, isCompleted: isCompleted) }) { list.append(timer) }
         if let onEditTime {
             add("timeline.action.editTime", "clock", onEditTime)
-            add("timeline.action.moveTomorrow", "arrow.right.to.line") { [self] in
-                guard let current = store.pageLine(id: lineID) else { return }
-                let cal = Calendar.current
-                let tomorrow = cal.date(byAdding: .day, value: 1, to: Self.day(startsAt: current.startsAt, dayKey: current.dayKey))!
-                let moved = current.startsAt.map { TimelineDateMath.movingTimeOfDay($0, toDay: tomorrow, calendar: cal) }
-                let key = TaskRecurrenceDayKey.value(for: tomorrow, timeZone: cal.timeZone)
-                perform { try self.store.planPageLine(lineID: lineID, dayKey: key, startsAt: moved, minutes: current.minutes) }
-            }
+            list.append(moveTomorrowAction(lineID: lineID))
             if line.startsAt != nil { add("timeline.action.unschedule", "tray.and.arrow.up") { [self] in unschedule(lineID) } }
         }
         add(isCompleted ? "task.action.reopen" : "timeline.action.markComplete", isCompleted ? "arrow.uturn.backward.circle" : "checkmark.circle") { [self] in
@@ -372,6 +370,17 @@ final class TimelinePlanActions {
             perform { try self.store.returnPageLineToInbox(lineID: lineID) }
         })
         return list
+    }
+
+    func moveTomorrowAction(lineID: UUID) -> RowAction {
+        RowAction(title: AppStrings.localized("timeline.action.moveTomorrow"), symbol: "arrow.right.to.line") { [self] in
+            guard let current = store.pageLine(id: lineID) else { return }
+            let cal = Calendar.current
+            let tomorrow = cal.date(byAdding: .day, value: 1, to: Self.day(startsAt: current.startsAt, dayKey: current.dayKey))!
+            let moved = current.startsAt.map { TimelineDateMath.movingTimeOfDay($0, toDay: tomorrow, calendar: cal) }
+            let key = TaskRecurrenceDayKey.value(for: tomorrow, timeZone: cal.timeZone)
+            perform { try self.store.planPageLine(lineID: lineID, dayKey: key, startsAt: moved, minutes: current.minutes) }
+        }
     }
 
     /// Takes the line from its day, by skipping the day of a repeating task.

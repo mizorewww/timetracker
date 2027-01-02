@@ -306,8 +306,18 @@ final class DayPageViewController: PageEditorViewController {
             },
         ]
         items += leadingSwipeActions(for: line)
+        items.append(planActions.moveTomorrowAction(lineID: line.id))
         items.append(planActions.leaveDayAction(lineID: line.id) { [weak self] in self?.removeFromDay(line) })
         return items
+    }
+
+    override func dragItem(for line: PageEditorLine) -> UIDragItem? {
+        guard line.taskID != nil, let stored = store.pageLine(id: line.id) else { return nil }
+        let shown = TimelineLinePresentation(line: stored, store: store)
+        return TimelineDragPayload(
+            source: .pageLine(lineID: line.id, durationMinutes: shown.minutes, grabOffsetY: stored.startsAt.map { _ in 0 }),
+            canReturnToInbox: store.inboxReturnObstacle(lineID: line.id) == nil
+        ).makeDragItem(title: shown.title, symbolName: shown.symbolName, tint: shown.accentColor, showsCard: false)
     }
 
     override func openTask(_ line: PageEditorLine) {

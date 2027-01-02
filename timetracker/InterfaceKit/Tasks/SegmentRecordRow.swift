@@ -79,12 +79,12 @@ extension ListRow {
         return row
     }
 
-    private static func recordActions(
+    static func recordActions(
         _ segment: TimeSegment,
         on day: Date,
         context: SceneContext,
         presenter: UIViewController,
-        openTask: (() -> Void)?
+        openTask: (() -> Void)? = nil
     ) -> [RowAction] {
         let store = context.store
         let segmentID = segment.id, taskID = segment.taskID

@@ -438,8 +438,12 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             } else {
                 context.toggleTimer(for: stopped.taskID)
             }
-        case let .idle(previous, _):
-            context.toggleTimer(for: previous.taskID)
+        case let .idle(previous, phase):
+            if phase != nil, let run = store.activePomodoroRun {
+                context.startNextRound(of: run, name: AppStrings.localized("pomodoro.startNextFocus"))
+            } else {
+                context.toggleTimer(for: previous.taskID)
+            }
         }
     }
 

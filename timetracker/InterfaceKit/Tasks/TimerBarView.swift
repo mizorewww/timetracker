@@ -107,7 +107,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
     }
 
     @objc private func handleDidBecomeActive() {
-        if noted == nil, let stopped = store.recentlyStoppedTimer, stopped.stoppedAt.timeIntervalSinceNow < -5 * 60 {
+        if noted == nil, store.recentlyStoppedTimer?.isOver == true {
             store.recentlyStoppedTimer = nil
         }
         refresh()

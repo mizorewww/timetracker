@@ -13,11 +13,16 @@ struct PreviousTimer: Equatable, Sendable {
     let isFinishedFocus: Bool
 }
 
-/// The timer stopped last on this device. What it was is read from its record,
+/// The timer stopped last. What it was is read from its record,
 /// which may be changed meanwhile.
 struct RecentlyStoppedTimer: Equatable, Sendable {
     let segmentID: UUID
     let stoppedAt: Date
+
+    /// Whether it is too long ago to ask for a note.
+    var isOver: Bool {
+        stoppedAt.timeIntervalSinceNow < -5 * 60
+    }
 }
 
 extension TimeTrackerStore {

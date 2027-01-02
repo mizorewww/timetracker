@@ -83,6 +83,7 @@ extension TimeTrackerStore {
 
     func recordRecentlyStopped(segmentID: UUID) {
         guard let segment = ledgerDomainStore.segment(for: segmentID) else { return }
-        recentlyStoppedTimer = RecentlyStoppedTimer(segmentID: segment.id, stoppedAt: segment.endedAt ?? Date())
+        let stopped = RecentlyStoppedTimer(segmentID: segment.id, stoppedAt: segment.endedAt ?? Date())
+        recentlyStoppedTimer = stopped.isOver ? nil : stopped
     }
 }

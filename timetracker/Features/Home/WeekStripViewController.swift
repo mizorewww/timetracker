@@ -217,8 +217,10 @@ private final class WeekDayView: UIControl, UIDropInteractionDelegate {
         }
     }
 
-    func dropInteraction(_: UIDropInteraction, canHandle session: any UIDropSession) -> Bool { canDrop?(session) ?? false }
+    /// Also what cannot be dropped here: the pages would take it for themselves and scroll at the edge.
+    func dropInteraction(_: UIDropInteraction, canHandle _: any UIDropSession) -> Bool { true }
     func dropInteraction(_: UIDropInteraction, sessionDidEnter session: any UIDropSession) {
+        guard canDrop?(session) == true else { return }
         backgroundColor = UIColor { .tintColor.withAlphaComponent($0.userInterfaceStyle == .dark ? 0.36 : 0.18) }
         TimelineDragPayload.hover(over: self, isInside: true, in: session)
     }
@@ -234,10 +236,10 @@ private final class WeekDayView: UIControl, UIDropInteractionDelegate {
         onDragOver?(false)
     }
 
-    func dropInteraction(_: UIDropInteraction, sessionDidUpdate _: any UIDropSession) -> UIDropProposal {
+    func dropInteraction(_: UIDropInteraction, sessionDidUpdate session: any UIDropSession) -> UIDropProposal {
         // The day before is left only after this one was entered.
         onDragOver?(true)
-        return .init(operation: .move)
+        return .init(operation: canDrop?(session) == true ? .move : .cancel)
     }
 
     func dropInteraction(_: UIDropInteraction, performDrop session: any UIDropSession) { onDrop?(session) }

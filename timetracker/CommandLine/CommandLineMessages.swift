@@ -51,6 +51,11 @@ nonisolated struct CommandLineCommit: Codable, Sendable {
         let after: [String: JSONValue]?
         /// Of a row that came back from the trash, all it was there.
         var trashed: [String: JSONValue]?
+
+        /// A timer that starts, stops, or goes on.
+        var isOfRunningTimer: Bool {
+            table == "segments" && [before, after].contains { $0?["endedAt"] == .null }
+        }
     }
 
     /// What a script that deletes rows had read: the range of its records, and

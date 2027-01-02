@@ -136,7 +136,9 @@ final class CommandLineTransaction {
     /// left it, or a row was added to one that would go.
     func undo(_ log: [RowChange]) throws -> Outcome {
         let changes = log.map { RowChange(table: $0.table, id: $0.id, before: $0.after, after: $0.before) }
-        try rows.capture()
+        // Only a row that goes can matter to other tables.
+        let touched = Set(changes.map(\.table)), time: Set = ["sessions", "segments"], isRemoving = changes.contains { $0.after == nil }
+        try rows.capture { isRemoving || touched.contains($0) || time.contains($0) && !touched.isDisjoint(with: time) }
         for ch in changes { try rows.checkConflict(ch, since: "that write") }
         let grouped = Dictionary(grouping: changes, by: \.table)
         let logged = grouped.mapValues { Set($0.map(\.id)) }
@@ -189,7 +191,7 @@ final class CommandLineTransaction {
     /// subtask below one.
     private func checkTasks(of changes: [String: [RowChange]]) throws {
         let live = try DatabaseSchema.tasksTable.liveIDs(reader: reader)
-        for (name, field) in [("segments", "taskID"), ("pomodoroRuns", "taskID"), ("tasks", "parentID")] {
+        for (name, field) in [("segments", "taskID"), ("pomodoroRuns", "taskID"), ("tasks", "parentID")] where changes[name] != nil {
             for row in try rows.table(name).activeWritableRows(ids: Set((changes[name] ?? []).map(\.id)), reader: reader).values {
                 guard name == "tasks" || row["endedAt"] == .null, let taskID = row[field]?.uuid, taskID != TimeSession.unassignedTaskID, !live.contains(taskID) else { continue }
                 throw try CommandLineError(code: .conflict, message: "Cannot undo: \"\(RowNames(reader).task(taskID) ?? taskID.uuidString)\" was deleted since.")

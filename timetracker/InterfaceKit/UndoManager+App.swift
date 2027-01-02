@@ -97,6 +97,7 @@ extension UndoManager {
     /// Registration stays disabled outside this call so system typing/paste never leak in.
     /// What is being typed becomes a step before this one, unless this one is typing too (`allowsRedo`).
     /// What is undone in `store` can be done again, row by row, as long as nothing else has changed those rows.
+    /// Not with a running timer: that would also take the time since.
     /// `endsTyping` is false for what nobody did in the window.
     /// `message` says what was done, at once unless the page does so itself.
     @discardableResult
@@ -121,9 +122,9 @@ extension UndoManager {
         registerUndo(withTarget: owner) { [weak self] _ in
             guard let self else { return }
             let wasRedo = isRedoing
-            let (outcome, writes) = StoreMutationSession.recordingWrites(handler)
+            let (outcome, writes) = store == nil ? (handler(), []) : StoreMutationSession.recordingWrites(handler)
             UndoneSteps.shared.count += 1
-            if let store, writes.isEmpty == false {
+            if let store, writes.isEmpty == false, writes.joined().contains(where: \.isOfRunningTimer) == false {
                 record(name: name(), owner: owner, store: store, endsTyping: false, timerChange: timerChange) {
                     .of(refusal: "") {
                         try store.takeBack(writes)
@@ -201,7 +202,7 @@ extension UIBarButtonItem {
 
 @MainActor
 extension SceneContext {
-    /// Registers one non-redoable undo step whose closure returns whether the undo applied or
+    /// Registers one undo step whose closure returns whether the undo applied or
     /// should be refused with `refusal`, as it is with a thrown error. The name and the
     /// message, which says what was done, name the day they are `about`, unless it is today.
     func registerUndo(
@@ -293,8 +294,7 @@ extension SceneContext {
         }
     }
 
-    /// Checks something off, or on again. The message is made after that. Undo writes back the exact prior times
-    /// without registering redo.
+    /// Checks something off, or on again. The message is made after that. Undo writes back the exact prior times.
     @discardableResult
     func setCompletionWithUndo(
         name: @autoclosure () -> String,

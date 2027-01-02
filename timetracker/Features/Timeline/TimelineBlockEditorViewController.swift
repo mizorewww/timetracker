@@ -33,8 +33,12 @@ final class TimelineBlockEditorViewController: EditorViewController {
         let toggle = UISwitch()
         toggle.accessibilityLabel = AppStrings.localized("timeline.editor.hasStartTime")
         toggle.addAction(UIAction { [weak self, weak toggle] _ in
-            if let toggle { self?.draft.hasStartTime = toggle.isOn }
-            self?.reload()
+            guard let self, let toggle else { return }
+            draft.hasStartTime = toggle.isOn
+            // The free time offered for a plan without one may be tomorrow.
+            let (day, slotDay) = (initialDraft.day, Calendar.current.startOfDay(for: initialDraft.startTime))
+            if draft.day == (toggle.isOn ? day : slotDay) { draft.day = toggle.isOn ? slotDay : day }
+            reload()
         }, for: .valueChanged)
         return toggle
     }()
@@ -68,7 +72,7 @@ final class TimelineBlockEditorViewController: EditorViewController {
             let p = line.map { TimelineLinePresentation(line: $0, store: store) }
             let mins = max(1, p?.minutes ?? TimelineDateMath.defaultBlockMinutes)
             let storedDay = cal.startOfDay(for: line?.startsAt ?? line.flatMap { TaskRecurrenceDayKey.date(from: $0.dayKey, timeZone: cal.timeZone) } ?? displayedDay)
-            if suggestsFreeSlot { askedDay = Date() }
+            if suggestsFreeSlot { askedDay = Date() } else if line?.startsAt == nil { askedDay = storedDay }
             let slot = actions.firstFreeSlot(on: askedDay ?? storedDay, durationMinutes: mins, ignoringLineID: lineID)
             draft = Draft(title: p?.editableText ?? "", selectedTaskID: line?.taskID, day: suggestsFreeSlot ? slot.day : storedDay, hasStartTime: suggestsFreeSlot || line?.startsAt != nil, startTime: suggestsFreeSlot ? slot.startsAt : line?.startsAt ?? slot.startsAt, durationMinutes: mins)
         case let .scheduleInbox(itemID, day):
@@ -83,7 +87,7 @@ final class TimelineBlockEditorViewController: EditorViewController {
             userEditedDuration = edited.durationMinutes != initialDraft.durationMinutes
             if edited.selectedTaskID.flatMap(store.task(for:)) == nil { draft.selectedTaskID = nil }
         }
-        isTodayFull = askedDay.map(cal.isDateInToday) == true && !cal.isDateInToday(initialDraft.day)
+        isTodayFull = askedDay.map(cal.isDateInToday) == true && !cal.isDateInToday(initialDraft.startTime)
         super.init()
         title = AppStrings.localized(titleKey)
     }
@@ -189,7 +193,7 @@ final class TimelineBlockEditorViewController: EditorViewController {
             }),
         ]
 
-        if isTodayFull, draft.day == initialDraft.day { timeRows.insert(.message(id: "todayFull", text: String(format: AppStrings.localized("timeline.editor.todayFullFormat"), DurationFormatter.compact(initialDraft.durationMinutes * 60)), symbol: "info.circle", color: .secondaryLabel), at: 1) }
+        if isTodayFull, draft.hasStartTime, draft.day == cal.startOfDay(for: initialDraft.startTime) { timeRows.insert(.message(id: "todayFull", text: String(format: AppStrings.localized("timeline.editor.todayFullFormat"), DurationFormatter.compact(initialDraft.durationMinutes * 60)), symbol: "info.circle", color: .secondaryLabel), at: 1) }
         if isPastViolation { timeRows.append(.message(id: "pastError", text: AppStrings.localized("timeline.editor.pastTimeError"), color: .systemRed)) }
         if let start = resolvedStart, draft.durationMinutes >= 1 {
             let conflicts = store.scheduledPageLines(overlapping: DateInterval(start: start, duration: TimeInterval(draft.durationMinutes * 60)))

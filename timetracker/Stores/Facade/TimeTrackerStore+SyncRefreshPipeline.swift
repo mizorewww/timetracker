@@ -45,8 +45,10 @@ extension TimeTrackerStore {
             pendingSyncActivity = nil
             let plan = remoteChangeRefreshPlan()
             if plan.scopes.isEmpty == false {
+                let running = Set(activeSegments.map(\.id))
                 do {
                     try refresh(plan: plan)
+                    if Set(activeSegments.map(\.id)) != running { onOutsideTimerChange?() }
                 } catch {
                     activity = SyncActivityOutcome(
                         kind: activity?.kind ?? .remoteRefresh,

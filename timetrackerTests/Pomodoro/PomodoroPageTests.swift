@@ -26,7 +26,7 @@ struct PomodoroPageTests {
         let phase = try PomodoroPhaseToken(run: #require(store.activePomodoroRun))
 
         // The finished round counts while the session goes on.
-        #expect(store.completedFocusRoundCount(now: Date() - 100) == (endsBreak ? 1 : 0))
+        #expect(store.activePomodoroRun?.completedFocusRounds == (endsBreak ? 1 : 0))
 
         if endsBreak {
             #expect(try store.resumeActivePomodoroAfterBreak(phase: phase))

@@ -283,7 +283,9 @@ extension TimeTrackerStore {
 
     /// A repeating task is one, however many days it has had.
     var visibleTaskCount: Int {
-        taskTreeReadIndex.searchEntries.count { isGeneratedRecurrenceTask(taskID: $0.taskID) == false }
+        _ = taskReadModelRevision
+        let generated = incompleteRecurrenceGeneratedTaskIDs.union(taskRecurrenceOccurrences.map(\.generatedTaskID))
+        return taskTreeReadIndex.searchEntries.count { generated.contains($0.taskID) == false }
     }
 
     /// Shared subtask completion count ("3/8") across all visible non-generated

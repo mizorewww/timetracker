@@ -33,8 +33,6 @@ final class SidebarViewController: ListViewController {
     }
 
     override func makeSections() -> [ListSection] {
-        // The Focus badge counts one day's rounds.
-        clock.refresh(isLive: false)
         // A task opened on another page belongs to that page.
         let openTaskID = store.desktopDestination == .tasks ? store.openTaskPaths[.tasks]?.last : nil
         let selectedTaskID = openTaskID.flatMap { store.isTaskDetailRouteValid($0) ? $0 : nil }
@@ -233,11 +231,9 @@ final class SidebarViewController: ListViewController {
 
     private func count(for destination: TimeTrackerStore.DesktopDestination) -> Int? {
         let count = switch destination {
-        case .today: store.activeSegments.count
         case .inbox: store.openInboxItemCount
         case .tasks: store.visibleTaskCount
-        case .pomodoro: store.completedFocusRoundCount(now: clock.now)
-        case .analytics: 0
+        case .today, .pomodoro, .analytics: 0
         }
         return count == 0 ? nil : count
     }

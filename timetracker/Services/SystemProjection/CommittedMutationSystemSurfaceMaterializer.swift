@@ -310,30 +310,14 @@ actor CommittedMutationSystemSurfaceMaterializer {
                 continue
             }
 
-            var ruleCalendar = Calendar(identifier: .gregorian)
-            ruleCalendar.locale = Locale(identifier: "en_US_POSIX")
-            ruleCalendar.timeZone = schedule.timeZone
-            let timeParts = ruleCalendar.dateComponents([.hour, .minute], from: templateRemindAt)
-            let remindStartDayKey = TaskRecurrenceDayKey.value(for: templateRemindAt, timeZone: schedule.timeZone)
-            let todayKey = TaskRecurrenceDayKey.value(for: now, timeZone: schedule.timeZone)
-            let searchStartDayKey = max(remindStartDayKey, todayKey)
+            let firstDay = TaskRecurrenceDayKey.value(for: max(now, templateRemindAt), timeZone: schedule.timeZone)
             let occurrencesForRule = occurrenceByRuleAndDayKey[rule.id] ?? [:]
             let body = projectBody(for: template)
 
-            for dayKey in schedule.occurrenceDayKeys(startingFrom: searchStartDayKey)
+            for dayKey in schedule.occurrenceDayKeys(startingFrom: firstDay)
                 .prefix(TaskReminderNotification.maximumScheduledReminders)
             {
-                guard let startOfDay = TaskRecurrenceDayKey.date(from: dayKey, timeZone: schedule.timeZone),
-                      let fireDate = ruleCalendar.date(
-                          bySettingHour: timeParts.hour ?? 0,
-                          minute: timeParts.minute ?? 0,
-                          second: 0,
-                          of: startOfDay
-                      ),
-                      fireDate > now
-                else {
-                    continue
-                }
+                guard let fireDate = schedule.time(of: templateRemindAt, on: dayKey), fireDate > now else { continue }
 
                 let targetTaskID: UUID
                 if let occurrence = occurrencesForRule[dayKey] {

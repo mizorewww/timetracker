@@ -259,8 +259,8 @@ final class TimerHistory {
     private static let key = "timerHistory.changedAt"
     /// What was done to the timers from then on was done outside, also when the app was not running:
     /// the change outside that got the latest step, or when a timer was last changed here or the app left.
-    var changedAt = UserDefaults.standard.object(forKey: key) as? Date ?? Date() {
-        didSet { UserDefaults.standard.set(changedAt, forKey: Self.key) }
+    var changedAt = AppDefaults.shared.object(forKey: key) as? Date ?? Date() {
+        didSet { AppDefaults.shared.set(changedAt, forKey: Self.key) }
     }
 }
 

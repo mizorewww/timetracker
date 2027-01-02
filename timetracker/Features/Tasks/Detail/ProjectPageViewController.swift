@@ -88,13 +88,13 @@ final class ProjectPageViewController: PageEditorViewController {
 
     private var isHidingCompleted: Bool {
         get {
-            let stored = UserDefaults.standard.stringArray(forKey: Self.hideCompletedDefaultsKey) ?? []
+            let stored = AppDefaults.shared.stringArray(forKey: Self.hideCompletedDefaultsKey) ?? []
             return stored.contains(taskID.uuidString)
         }
         set {
-            var set = Set(UserDefaults.standard.stringArray(forKey: Self.hideCompletedDefaultsKey) ?? [])
+            var set = Set(AppDefaults.shared.stringArray(forKey: Self.hideCompletedDefaultsKey) ?? [])
             if newValue { set.insert(taskID.uuidString) } else { set.remove(taskID.uuidString) }
-            UserDefaults.standard.set(Array(set), forKey: Self.hideCompletedDefaultsKey)
+            AppDefaults.shared.set(Array(set), forKey: Self.hideCompletedDefaultsKey)
         }
     }
 

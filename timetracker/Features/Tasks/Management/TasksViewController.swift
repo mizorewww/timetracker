@@ -17,9 +17,9 @@ final class TasksViewController: SearchableListViewController {
 
     private static let collapsedSectionsDefaultsKey = "tasks.collapsedSectionIDs"
     private var collapsedSectionIDs = Set(
-        UserDefaults.standard.stringArray(forKey: collapsedSectionsDefaultsKey) ?? []
+        AppDefaults.shared.stringArray(forKey: collapsedSectionsDefaultsKey) ?? []
     ) {
-        didSet { UserDefaults.standard.set(Array(collapsedSectionIDs), forKey: Self.collapsedSectionsDefaultsKey) }
+        didSet { AppDefaults.shared.set(Array(collapsedSectionIDs), forKey: Self.collapsedSectionsDefaultsKey) }
     }
 
     private var expandedCompletedSectionIDs: Set<String> = []
